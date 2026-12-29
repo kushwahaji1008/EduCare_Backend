@@ -1,0 +1,32 @@
+# =============================================================================
+# EduCore Docker Compose Staging Override (Prometheus + Grafana + TLS Ready)
+# Usage: docker compose -f docker/docker-compose.yml -f docker/docker-compose.staging.yml up -d --build
+# =============================================================================
+services:
+  api:
+    environment:
+      ASPNETCORE_ENVIRONMENT: Staging
+      Observability__OtlpEndpoint: ${Observability__OtlpEndpoint:-}
+    deploy:
+      replicas: 2
+
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    restart: unless-stopped
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+    networks: [data_net]
+
+  grafana:
+    image: grafana/grafana-oss:11.5.2
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "127.0.0.1:3000:3000"
+    networks: [edge_net, data_net]

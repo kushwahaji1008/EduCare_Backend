@@ -1,0 +1,24 @@
+groups:
+  - name: educore-platform-alerts
+    rules:
+      - alert: EduCoreApiDown
+        expr: up{job="educore-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "EduCore API target is down"
+      - alert: EduCoreHighHttp5xxRate
+        expr: rate(http_server_request_duration_seconds_count{http_response_status_code=~"5.."}[5m]) > 0.05
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Elevated HTTP 5xx error rate on EduCore API"
+      - alert: EduCoreReadLatencyP95High
+        expr: histogram_quantile(0.95, sum(rate(http_server_request_duration_seconds_bucket[5m])) by (le)) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "API p95 latency exceeded 500ms (NFR-PERF-001)"

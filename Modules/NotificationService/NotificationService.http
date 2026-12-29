@@ -1,0 +1,10 @@
+﻿@host = http://localhost:5113
+
+### Liveness probe
+GET {{host}}/health/live
+
+### Readiness probe (PostgreSQL + Redis)
+GET {{host}}/health/ready
+
+### Service metadata
+GET {{host}}/api/v1/notification/service-info

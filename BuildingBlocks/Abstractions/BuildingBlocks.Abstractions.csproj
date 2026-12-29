@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>EduCore.BuildingBlocks.Abstractions</RootNamespace>
+    <AssemblyName>BuildingBlocks.Abstractions</AssemblyName>
+  </PropertyGroup>
+</Project>
