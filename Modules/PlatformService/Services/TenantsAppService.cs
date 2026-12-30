@@ -22,6 +22,7 @@ using EduCore.Modules.Platform.Domain;
 using EduCore.Modules.Platform.Persistence;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 using EduCore.BuildingBlocks.Application.Results;
 
@@ -531,7 +532,9 @@ public sealed class TenantsAppService(IAuthorizationPolicyContext authz, Platfor
                 status = sub.Status.ToString(),
                 planCode = sub.Plan?.Code,
                 planName = sub.Plan?.Name,
-                billingInterval = sub.Plan?.BillingInterval,
+                billingInterval = (sub.CurrentPeriodEndUtc - sub.CurrentPeriodStartUtc).TotalDays >= 300
+                    ? "yearly"
+                    : (sub.Plan?.BillingInterval ?? "monthly"),
                 priceAmount = sub.Plan?.PriceAmount,
                 monthlyPrice = sub.Plan is null ? 0m : (sub.Plan.MonthlyPrice > 0m ? sub.Plan.MonthlyPrice : sub.Plan.PriceAmount),
                 annualPrice = sub.Plan is null ? 0m : (sub.Plan.AnnualPrice > 0m ? sub.Plan.AnnualPrice : sub.Plan.PriceAmount * 10m),
@@ -690,7 +693,10 @@ public sealed class TenantsAppService(IAuthorizationPolicyContext authz, Platfor
         }
 
         string previousPlanCode = sub.Plan?.Code ?? "NONE";
-        if (sub.PlanId == targetPlan.Id && string.Equals(sub.Plan?.BillingInterval, billingInterval, StringComparison.OrdinalIgnoreCase))
+        string currentInterval = (sub.CurrentPeriodEndUtc - sub.CurrentPeriodStartUtc).TotalDays >= 300
+            ? "yearly"
+            : (sub.Plan?.BillingInterval ?? "monthly");
+        if (sub.PlanId == targetPlan.Id && string.Equals(currentInterval, billingInterval, StringComparison.OrdinalIgnoreCase))
         {
             return ServiceOutcome.Fail(409, "SAME_PLAN", "Already on this plan", $"Your institution is already subscribed to '{targetPlan.Code}'.");
         }
@@ -766,6 +772,7 @@ public sealed class TenantsAppService(IAuthorizationPolicyContext authz, Platfor
             var conn = db.Database.GetDbConnection();
             if (conn.State != global::System.Data.ConnectionState.Open) { await conn.OpenAsync(cancellationToken); }
             await using var seqCmd = conn.CreateCommand();
+            seqCmd.Transaction = db.Database.CurrentTransaction?.GetDbTransaction();
             seqCmd.CommandText = "SELECT nextval('public.saas_invoice_seq');";
             long seq = Convert.ToInt64(await seqCmd.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture);
 

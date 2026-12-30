@@ -1,9 +1,14 @@
+using Microsoft.Extensions.Configuration;
+
 namespace EduCore.BuildingBlocks.Observability;
 
 /// <summary>
 /// Applies explicit security response headers on all API responses (SEC-API-003).
 /// </summary>
-public sealed class SecurityHeadersMiddleware(RequestDelegate next, IHostEnvironment environment)
+public sealed class SecurityHeadersMiddleware(
+    RequestDelegate next,
+    IHostEnvironment environment,
+    IConfiguration configuration)
 {
     public async Task InvokeAsync(HttpContext context)
     {
@@ -22,11 +27,13 @@ public sealed class SecurityHeadersMiddleware(RequestDelegate next, IHostEnviron
             headers["Pragma"] = "no-cache";
         }
 
-        bool isDevDocs = environment.IsDevelopment()
-            && (context.Request.Path.StartsWithSegments("/scalar")
+        bool docsEnabled = environment.IsDevelopment() || configuration.GetValue<bool>("Swagger:Enabled");
+        bool isApiDocs = docsEnabled
+            && (context.Request.Path.StartsWithSegments("/swagger")
+                || context.Request.Path.StartsWithSegments("/scalar")
                 || context.Request.Path.StartsWithSegments("/openapi"));
 
-        if (!isDevDocs)
+        if (!isApiDocs)
         {
             headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'";
         }

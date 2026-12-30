@@ -7,6 +7,7 @@ using EduCore.BuildingBlocks.Domain.Abstractions;
 using EduCore.Modules.Platform.Persistence;
 using EduCore.Modules.System.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace EduCore.Modules.Platform.Services;
 
@@ -45,6 +46,7 @@ public sealed class PlatformComplianceAppService(
         var conn = foundationDb.Database.GetDbConnection();
         if (conn.State != global::System.Data.ConnectionState.Open) { await conn.OpenAsync(cancellationToken); }
         await using var cmd = conn.CreateCommand();
+        cmd.Transaction = fTx.GetDbTransaction();
         cmd.CommandText = """
             SELECT
                 current_user,

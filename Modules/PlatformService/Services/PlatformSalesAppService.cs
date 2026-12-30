@@ -208,8 +208,15 @@ public sealed class PlatformSalesAppService(
         if (err is not null || session is null) { return err!; }
 
         string code = (request.Code ?? string.Empty).Trim().ToUpperInvariant();
+        string name = (request.Name ?? string.Empty).Trim();
+        string contactName = (request.ContactName ?? string.Empty).Trim();
+        string contactEmail = (request.ContactEmail ?? string.Empty).Trim().ToLowerInvariant();
         string type = string.IsNullOrWhiteSpace(request.PartnerType) ? "Referral" : request.PartnerType.Trim();
         if (code.Length is < 2 or > 40) { return ServiceOutcome.Fail(400, "INVALID_CODE", "Invalid code", "Partner code must be 2-40 characters."); }
+        if (name.Length < 2 || contactName.Length < 2 || !contactEmail.Contains('@', StringComparison.Ordinal))
+        {
+            return ServiceOutcome.Fail(400, "INVALID_PARTNER", "Invalid partner details", "Partner name, contact name, and valid contact email are required.");
+        }
         if (!ValidPartnerTypes.Contains(type, StringComparer.Ordinal)) { return ServiceOutcome.Fail(400, "INVALID_TYPE", "Invalid partner type", $"Allowed types: {string.Join(", ", ValidPartnerTypes)}."); }
         if (request.CommissionRatePercent is < 0m or > 50m) { return ServiceOutcome.Fail(400, "INVALID_RATE", "Invalid rate", "Commission rate must be 0-50%."); }
         if (await db.PlatformPartners.AnyAsync(p => p.Code == code, cancellationToken)) { return ServiceOutcome.Fail(409, "CODE_EXISTS", "Already exists", $"Partner code '{code}' already exists."); }
@@ -218,10 +225,10 @@ public sealed class PlatformSalesAppService(
         var partner = new PlatformPartner
         {
             Code = code,
-            Name = request.Name.Trim(),
+            Name = name,
             PartnerType = type,
-            ContactName = request.ContactName.Trim(),
-            ContactEmail = request.ContactEmail.Trim().ToLowerInvariant(),
+            ContactName = contactName,
+            ContactEmail = contactEmail,
             CommissionRatePercent = decimal.Round(request.CommissionRatePercent, 2, MidpointRounding.AwayFromZero),
             Status = "PendingApproval", // Requires Operations Manager / Super Admin approval.
             CreatedByUserId = session.UserId,

@@ -8,6 +8,7 @@ using EduCore.Modules.Platform.Domain;
 using EduCore.Modules.Platform.Models;
 using EduCore.Modules.Platform.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace EduCore.Modules.Platform.Services;
 
@@ -64,6 +65,7 @@ public sealed class PlatformSupportAppService(
         }
 
         await using var cmd = conn.CreateCommand();
+        cmd.Transaction = db.Database.CurrentTransaction?.GetDbTransaction();
         cmd.CommandText = "SELECT nextval('public.support_ticket_seq');";
         long seq = Convert.ToInt64(await cmd.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture);
         return $"SUP-{clock.UtcNow.Year}-{seq.ToString("D5", CultureInfo.InvariantCulture)}";

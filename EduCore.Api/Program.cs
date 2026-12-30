@@ -197,10 +197,20 @@ app.UseMiddleware<CsrfValidationMiddleware>();
 app.UseMiddleware<SessionAuthenticationMiddleware>();
 app.UseMiddleware<IdempotencyMiddleware>();
 
-if (app.Environment.IsDevelopment())
+bool enableApiDocs = app.Environment.IsDevelopment() || builder.Configuration.GetValue<bool>("Swagger:Enabled");
+if (enableApiDocs)
 {
     app.MapOpenApi("/openapi/{documentName}.json").WithDocumentPerVersion();
     app.MapScalarApiReference("/scalar", o => o.WithTitle("EduCore API v1"));
+    app.UseSwaggerUI(o =>
+    {
+        o.SwaggerEndpoint("/openapi/v1.json", "EduCore API v1");
+        o.RoutePrefix = "swagger";
+        o.DocumentTitle = "EduCore API v1 — Swagger UI";
+        o.DisplayRequestDuration();
+        o.EnableTryItOutByDefault();
+        o.EnablePersistAuthorization();
+    });
 }
 
 if (serveSpaFromWwwroot && File.Exists(Path.Combine(app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot"), "index.html")))
@@ -214,7 +224,7 @@ app.MapEduCoreEndpointsAndHubs();
 
 if (serveSpaFromWwwroot && File.Exists(Path.Combine(app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot"), "index.html")))
 {
-    app.MapFallbackToFile("{*path:regex(^(?!api/|health|hubs/|openapi|scalar).*$)}", "index.html");
+    app.MapFallbackToFile("{*path:regex(^(?!api/|health|hubs/|openapi|scalar|swagger).*$)}", "index.html");
 }
 
 await app.RunAsync();

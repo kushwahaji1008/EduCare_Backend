@@ -9,6 +9,7 @@ using EduCore.Modules.Platform.Domain;
 using EduCore.Modules.Platform.Models;
 using EduCore.Modules.Platform.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace EduCore.Modules.Platform.Services;
 
@@ -46,6 +47,7 @@ public sealed class PlatformBillingAppService(
         }
 
         await using var cmd = conn.CreateCommand();
+        cmd.Transaction = db.Database.CurrentTransaction?.GetDbTransaction();
         cmd.CommandText = "SELECT nextval('public.saas_invoice_seq');";
         long seq = Convert.ToInt64(await cmd.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture);
         return $"SAAS-{clock.UtcNow.Year}-{seq.ToString("D6", CultureInfo.InvariantCulture)}";
@@ -240,7 +242,12 @@ public sealed class PlatformBillingAppService(
             .FirstOrDefaultAsync(cancellationToken);
         if (sub?.Plan is null) { return ServiceOutcome.Fail(404, "SUBSCRIPTION_NOT_FOUND", "Not found", "Tenant does not have an active subscription plan."); }
 
-        decimal subtotal = decimal.Round(sub.Plan.PriceAmount, 2, MidpointRounding.AwayFromZero);
+        bool isYearlyPeriod = (sub.CurrentPeriodEndUtc - sub.CurrentPeriodStartUtc).TotalDays >= 300
+            || string.Equals(sub.Plan.BillingInterval, "yearly", StringComparison.OrdinalIgnoreCase);
+        decimal unitPrice = isYearlyPeriod
+            ? (sub.Plan.AnnualPrice > 0m ? sub.Plan.AnnualPrice : sub.Plan.PriceAmount)
+            : (sub.Plan.MonthlyPrice > 0m ? sub.Plan.MonthlyPrice : sub.Plan.PriceAmount);
+        decimal subtotal = decimal.Round(unitPrice, 2, MidpointRounding.AwayFromZero);
         decimal tax = decimal.Round(subtotal * (taxRate / 100m), 2, MidpointRounding.AwayFromZero);
         decimal total = subtotal + tax;
         string invoiceNumber = await NextInvoiceNumberAsync(cancellationToken);
@@ -455,9 +462,9 @@ public sealed class PlatformBillingAppService(
 
         var existingTxns = await db.SubscriptionInvoiceTransactions.AsNoTracking().Where(t => t.InvoiceId == invoiceId).ToListAsync(cancellationToken);
         var bal = ComputeBalance(inv, existingTxns, clock.UtcNow);
-        if (bal.NetPaid > 0m)
+        if (bal.GrossPaid > 0m || bal.CreditNotes > 0m)
         {
-            return ServiceOutcome.Fail(409, "INVOICE_HAS_PAYMENTS", "Cannot void", "Paid invoices cannot be voided; request a refund instead.");
+            return ServiceOutcome.Fail(409, "INVOICE_HAS_TRANSACTIONS", "Cannot void", "Invoices with posted payments, refunds, or credit notes cannot be voided; issue an adjustment instead.");
         }
 
         inv.Status = "Void";
