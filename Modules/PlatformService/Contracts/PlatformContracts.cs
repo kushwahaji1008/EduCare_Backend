@@ -1,8 +1,8 @@
-namespace EduCore.Modules.Platform.Contracts;
+namespace EduCare.Modules.Platform.Contracts;
 
 /// <summary>
 /// Public contract surface for the Platform & SaaS module (R1).
-/// Other modules may reference this Contracts assembly only — never EduCore.Modules.Platform.
+/// Other modules may reference this Contracts assembly only — never EduCare.Modules.Platform.
 /// </summary>
 public enum InstitutionType
 {

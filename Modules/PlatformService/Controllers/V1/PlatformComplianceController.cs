@@ -1,9 +1,9 @@
-using EduCore.BuildingBlocks.Security;
-using EduCore.Modules.Platform.Services;
+using EduCare.BuildingBlocks.Security;
+using EduCare.Modules.Platform.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
-namespace EduCore.Modules.Platform.Controllers.V1;
+namespace EduCare.Modules.Platform.Controllers.V1;
 
 [ApiController]
 [Route("/api/v1/platform/compliance")]

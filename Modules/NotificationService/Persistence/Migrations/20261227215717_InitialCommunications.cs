@@ -1,11 +1,11 @@
 ﻿#pragma warning disable CA1861
 using System;
-using EduCore.BuildingBlocks.Infrastructure.Persistence;
+using EduCare.BuildingBlocks.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace EduCore.Modules.Communications.Persistence.Migrations
+namespace EduCare.Modules.Communications.Persistence.Migrations
 {
     /// <inheritdoc />
     public partial class InitialCommunications : Migration

@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    Builds the EduCore React frontend and publishes EduCore.Api (with wwwroot SPA)
+    Builds the EduCare React frontend and publishes EduCare.Api (with wwwroot SPA)
     ready for direct IIS upload to MonsterASP.NET — zero Docker required, zero secrets included.
 #>
 param(
@@ -10,7 +10,7 @@ param(
 $ErrorActionPreference = "Stop"
 $RepoRoot = Resolve-Path "$PSScriptRoot\..\.."
 $FrontendDir = Join-Path $RepoRoot "frontend"
-$ApiProject = Join-Path $RepoRoot "backend\EduCore.Api\EduCore.Api.csproj"
+$ApiProject = Join-Path $RepoRoot "backend\EduCare.Api\EduCare.Api.csproj"
 $ResolvedOutput = [System.IO.Path]::GetFullPath($OutputDir)
 
 Write-Host "=== 1/4 Building React frontend (Vite production build) ==="
@@ -22,7 +22,7 @@ try {
     Pop-Location
 }
 
-Write-Host "=== 2/4 Publishing EduCore.Api (Release, no Docker) ==="
+Write-Host "=== 2/4 Publishing EduCare.Api (Release, no Docker) ==="
 if (Test-Path $ResolvedOutput) {
     Remove-Item -Recurse -Force $ResolvedOutput
 }
@@ -37,7 +37,7 @@ Copy-Item -Recurse -Force (Join-Path $FrontendDir "dist\*") $WwwRoot
 Write-Host "=== 4/4 Verifying no .env or secret files were copied ==="
 Get-ChildItem -Path $ResolvedOutput -Recurse -Filter "*.env*" | Remove-Item -Force -ErrorAction SilentlyContinue
 if (-not (Test-Path (Join-Path $ResolvedOutput "web.config"))) {
-    Copy-Item -Force (Join-Path $RepoRoot "backend\EduCore.Api\web.config") (Join-Path $ResolvedOutput "web.config")
+    Copy-Item -Force (Join-Path $RepoRoot "backend\EduCare.Api\web.config") (Join-Path $ResolvedOutput "web.config")
 }
 
 Write-Host ""

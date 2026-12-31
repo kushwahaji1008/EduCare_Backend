@@ -1,14 +1,17 @@
-using EduCore.BuildingBlocks.Abstractions.Security;
+using EduCare.BuildingBlocks.Abstractions.Ports;
+using EduCare.BuildingBlocks.Abstractions.Security;
 using Microsoft.AspNetCore.SignalR;
 
-namespace EduCore.Api.Hubs;
+namespace EduCare.Api.Hubs;
 
 /// <summary>
 /// Authorized, tenant- and branch-scoped real-time SignalR hub (FR-COM-001, SEC-TEN-001).
-/// Depends solely on BuildingBlocks.Abstractions ICurrentUser — zero cross-module reference.
-/// Never accepts client-supplied TenantId/BranchId.
+/// Never accepts client-supplied TenantId or UserId; branch group joins are strictly validated
+/// server-side against authenticated membership via IRecipientDirectoryPort.
 /// </summary>
-public sealed class NotificationHub(ICurrentUser currentUser) : Hub
+public sealed class NotificationHub(
+    ICurrentUser currentUser,
+    IRecipientDirectoryPort recipientPort) : Hub
 {
     public override async Task OnConnectedAsync()
     {
@@ -28,6 +31,26 @@ public sealed class NotificationHub(ICurrentUser currentUser) : Hub
         }
 
         await base.OnConnectedAsync();
+    }
+
+    public async Task<bool> JoinBranchGroup(Guid branchId)
+    {
+        if (!currentUser.IsAuthenticated || !currentUser.ActiveTenantId.HasValue || !currentUser.UserId.HasValue)
+        {
+            throw new HubException("UNAUTHENTICATED");
+        }
+
+        Guid tenantId = currentUser.ActiveTenantId.Value;
+        bool allowed = currentUser.HasBranchAccess(branchId)
+            || await recipientPort.UserHasBranchAccessAsync(tenantId, currentUser.UserId.Value, branchId, Context.ConnectionAborted);
+
+        if (!allowed)
+        {
+            throw new HubException("BRANCH_ACCESS_DENIED");
+        }
+
+        await Groups.AddToGroupAsync(Context.ConnectionId, BranchGroup(tenantId, branchId));
+        return true;
     }
 
     public static string TenantGroup(Guid tenantId) => $"tenant:{tenantId:D}";

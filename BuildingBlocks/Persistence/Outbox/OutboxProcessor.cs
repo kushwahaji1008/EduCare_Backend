@@ -1,12 +1,12 @@
-using EduCore.BuildingBlocks.Application.Outbox;
-using EduCore.BuildingBlocks.Domain.Abstractions;
-using EduCore.BuildingBlocks.Infrastructure.Context;
+using EduCare.BuildingBlocks.Application.Outbox;
+using EduCare.BuildingBlocks.Domain.Abstractions;
+using EduCare.BuildingBlocks.Infrastructure.Context;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
-namespace EduCore.BuildingBlocks.Infrastructure.Persistence.Outbox;
+namespace EduCare.BuildingBlocks.Infrastructure.Persistence.Outbox;
 
 public sealed class OutboxProcessorOptions
 {
@@ -72,7 +72,7 @@ public sealed class OutboxProcessor<TDbContext>(
         // Platform scope sees platform-global outbox envelopes (tenant_id IS NULL) under RLS.
         // In R1+, tenant-scoped outbox dispatching iterates active tenant IDs (or uses a
         // scoped worker SECURITY DEFINER claim function) so every handler executes with
-        // verified transaction-local app.tenant_id under educore_app.
+        // verified transaction-local app.tenant_id under educare_app.
         tenantContext.SetPlatformScope();
         currentActor.SetActor(null, "outbox-worker", isAuthenticated: false);
 

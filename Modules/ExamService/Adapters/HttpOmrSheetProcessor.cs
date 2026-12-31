@@ -1,10 +1,10 @@
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
-using EduCore.BuildingBlocks.Domain.Exceptions;
-using EduCore.Modules.Exam.Contracts;
+using EduCare.BuildingBlocks.Domain.Exceptions;
+using EduCare.Modules.Exam.Contracts;
 
-namespace EduCore.Modules.Exam.Adapters;
+namespace EduCare.Modules.Exam.Adapters;
 
 public sealed class OmrOptions
 {

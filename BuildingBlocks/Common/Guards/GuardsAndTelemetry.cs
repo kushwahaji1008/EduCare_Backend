@@ -1,4 +1,4 @@
-namespace EduCore.BuildingBlocks.Common.Guards;
+namespace EduCare.BuildingBlocks.Common.Guards;
 
 public static class Guard
 {
@@ -45,9 +45,9 @@ public static class Guard
 
 public static class TelemetryNames
 {
-    public const string ActivitySourceName = "EduCore.Platform";
-    public const string MeterName = "EduCore.Metrics";
+    public const string ActivitySourceName = "EduCare.Platform";
+    public const string MeterName = "EduCare.Metrics";
     public const string CorrelationIdHeader = "X-Correlation-Id";
-    public const string CorrelationIdTag = "educore.correlation_id";
-    public const string TenantIdTag = "educore.tenant_id";
+    public const string CorrelationIdTag = "educare.correlation_id";
+    public const string TenantIdTag = "educare.tenant_id";
 }

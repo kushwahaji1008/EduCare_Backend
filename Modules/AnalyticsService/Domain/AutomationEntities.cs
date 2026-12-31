@@ -1,9 +1,9 @@
 using System.Globalization;
 using System.Text.Json;
-using EduCore.BuildingBlocks.Domain.Exceptions;
-using EduCore.Modules.Automation.Contracts;
+using EduCare.BuildingBlocks.Domain.Exceptions;
+using EduCare.Modules.Automation.Contracts;
 
-namespace EduCore.Modules.Automation.Domain;
+namespace EduCare.Modules.Automation.Domain;
 
 // --- Dynamic Custom Fields & Approval Flows (FR-DYN-001..002) ---
 public sealed class CustomFieldDefinition
@@ -52,7 +52,7 @@ public sealed class WorkflowDefinition
     public string EventTypeOrCron { get; set; } = string.Empty;
     public string ConditionsJson { get; set; } = "{}";
     public string ActionsJson { get; set; } = "[]";
-    public string ServiceIdentity { get; set; } = "educore-workflow-svc";
+    public string ServiceIdentity { get; set; } = "educare-workflow-svc";
     public string BoundedPermissionCsv { get; set; } = "comms.send";
     public bool IsActive { get; set; } = true;
     public Guid CreatedByUserId { get; set; }
@@ -66,7 +66,7 @@ public sealed class WorkflowExecution
     public Guid WorkflowDefinitionId { get; set; }
     public int WorkflowVersion { get; set; }
     public string TriggerRef { get; set; } = string.Empty;
-    public string ServiceIdentity { get; set; } = "educore-workflow-svc";
+    public string ServiceIdentity { get; set; } = "educare-workflow-svc";
     public string Status { get; set; } = "Queued"; // Queued, Running, Succeeded, Failed
     public int RetryCount { get; set; }
     public string? ErrorDiagnostics { get; set; }
@@ -93,6 +93,7 @@ public sealed class ReportExportJob
     public Guid Id { get; init; } = Guid.CreateVersion7();
     public Guid TenantId { get; set; }
     public string ReportType { get; set; } = string.Empty; // Students, FinanceInvoices, Attendance, AuditLogs, PayrollSummary
+    public string Format { get; set; } = "csv"; // csv, xlsx, pdf
     public string FiltersJson { get; set; } = "{}";
     public Guid RequestedByUserId { get; set; }
     public bool RequiresApproval { get; set; }
@@ -101,6 +102,8 @@ public sealed class ReportExportJob
     public int RowCount { get; set; }
     public string WatermarkText { get; set; } = string.Empty;
     public string? OutputObjectKey { get; set; }
+    public Guid? OutputFileId { get; set; }
+    public string? ErrorMessage { get; set; }
     public DateTimeOffset CreatedAtUtc { get; set; }
     public DateTimeOffset? DecidedAtUtc { get; set; }
     public DateTimeOffset? CompletedAtUtc { get; set; }
@@ -115,6 +118,7 @@ public sealed class AiContentDraft
     public string PromptSummary { get; set; } = string.Empty;
     public string GeneratedContent { get; set; } = string.Empty;
     public string ProviderModel { get; set; } = string.Empty;
+    public bool RequiresHumanReview { get; set; } = true;
     public AiDraftStatus Status { get; set; } = AiDraftStatus.PendingHumanReview;
     public Guid RequestedByUserId { get; set; }
     public Guid? ReviewedByUserId { get; set; }

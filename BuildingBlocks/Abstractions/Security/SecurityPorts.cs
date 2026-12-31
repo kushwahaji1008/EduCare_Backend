@@ -1,4 +1,4 @@
-namespace EduCore.BuildingBlocks.Abstractions.Security;
+namespace EduCare.BuildingBlocks.Abstractions.Security;
 
 public interface ICurrentUser
 {

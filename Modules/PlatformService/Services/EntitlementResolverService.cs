@@ -1,13 +1,13 @@
-using EduCore.BuildingBlocks.Abstractions.Entitlements;
-using EduCore.BuildingBlocks.Application.Caching;
-using EduCore.BuildingBlocks.Domain.Abstractions;
-using EduCore.BuildingBlocks.Infrastructure.Context;
-using EduCore.Modules.Platform.Contracts;
-using EduCore.Modules.Platform.Persistence;
+using EduCare.BuildingBlocks.Abstractions.Entitlements;
+using EduCare.BuildingBlocks.Application.Caching;
+using EduCare.BuildingBlocks.Domain.Abstractions;
+using EduCare.BuildingBlocks.Infrastructure.Context;
+using EduCare.Modules.Platform.Contracts;
+using EduCare.Modules.Platform.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace EduCore.Modules.Platform.Services;
+namespace EduCare.Modules.Platform.Services;
 
 /// <summary>
 /// Resolves effective tenant feature entitlements by merging the tenant's base subscription
@@ -20,7 +20,7 @@ public sealed class EntitlementResolverService(
     IClock clock,
     IServiceProvider serviceProvider) : IEntitlementResolver
 {
-    private static readonly TimeSpan CacheTtl = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan CacheTtl = TimeSpan.FromMinutes(15);
 
     private static string CacheKey(Guid tenantId) => $"tenant:{tenantId:D}:entitlements";
 

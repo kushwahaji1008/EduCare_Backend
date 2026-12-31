@@ -1,9 +1,9 @@
 using System.Net.Http.Headers;
 using System.Text.Json;
-using EduCore.BuildingBlocks.Domain.Exceptions;
-using EduCore.Modules.Campus.Contracts;
+using EduCare.BuildingBlocks.Domain.Exceptions;
+using EduCare.Modules.Campus.Contracts;
 
-namespace EduCore.Modules.Campus.Adapters;
+namespace EduCare.Modules.Campus.Adapters;
 
 public sealed class GpsOptions
 {

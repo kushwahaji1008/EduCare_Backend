@@ -1,4 +1,4 @@
-namespace EduCore.Modules.Notification.Contracts;
+namespace EduCare.Modules.Notification.Contracts;
 
 public sealed record PortalReadOutcome(
     int StatusCode,

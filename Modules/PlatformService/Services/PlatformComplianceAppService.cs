@@ -1,15 +1,15 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using EduCore.BuildingBlocks.Abstractions.Security;
-using EduCore.BuildingBlocks.Application.Results;
-using EduCore.BuildingBlocks.Domain.Abstractions;
-using EduCore.Modules.Platform.Persistence;
-using EduCore.Modules.System.Persistence;
+using EduCare.BuildingBlocks.Abstractions.Security;
+using EduCare.BuildingBlocks.Application.Results;
+using EduCare.BuildingBlocks.Domain.Abstractions;
+using EduCare.Modules.Platform.Persistence;
+using EduCare.Modules.System.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
-namespace EduCore.Modules.Platform.Services;
+namespace EduCare.Modules.Platform.Services;
 
 /// <summary>
 /// Strictly read-only security &amp; compliance readiness evidence service (DPDP / CERT-In 180-day

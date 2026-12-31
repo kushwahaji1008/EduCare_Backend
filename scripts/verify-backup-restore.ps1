@@ -1,5 +1,5 @@
 # =============================================================================
-# EduCore Backup & Restore Verification Drill (PowerShell)
+# EduCare Backup & Restore Verification Drill (PowerShell)
 # Covers SEC-OPS-003, NFR-REC-001/002, ACC-014
 # Required env: PGHOST, PGPORT, PGUSER, PGPASSWORD, PGDATABASE
 # =============================================================================
@@ -11,7 +11,7 @@ foreach ($var in @("PGHOST", "PGUSER", "PGPASSWORD", "PGDATABASE")) {
     }
 }
 
-$scratchDb = "educore_restore_drill_$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())"
+$scratchDb = "educare_restore_drill_$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())"
 $dumpFile = Join-Path ([System.IO.Path]::GetTempPath()) "$scratchDb.dump"
 $sw = [System.Diagnostics.Stopwatch]::StartNew()
 

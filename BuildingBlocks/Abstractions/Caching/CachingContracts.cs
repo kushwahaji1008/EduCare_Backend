@@ -1,4 +1,4 @@
-namespace EduCore.BuildingBlocks.Application.Caching;
+namespace EduCare.BuildingBlocks.Application.Caching;
 
 public interface ITenantCacheKeyBuilder
 {

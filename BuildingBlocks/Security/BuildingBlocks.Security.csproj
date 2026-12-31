@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <RootNamespace>EduCore.BuildingBlocks.Security</RootNamespace>
+    <RootNamespace>EduCare.BuildingBlocks.Security</RootNamespace>
     <AssemblyName>BuildingBlocks.Security</AssemblyName>
   </PropertyGroup>
   <ItemGroup>

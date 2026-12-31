@@ -1,6 +1,6 @@
-using EduCore.BuildingBlocks.Domain.Exceptions;
+using EduCare.BuildingBlocks.Domain.Exceptions;
 
-namespace EduCore.BuildingBlocks.Application.Storage;
+namespace EduCare.BuildingBlocks.Application.Storage;
 
 /// <summary>
 /// Strict upload validation enforcing size, extension allowlist, MIME match, and

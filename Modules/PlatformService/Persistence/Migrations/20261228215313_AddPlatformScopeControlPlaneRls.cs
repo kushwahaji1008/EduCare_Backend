@@ -2,7 +2,7 @@
 
 #nullable disable
 
-namespace EduCore.Modules.Platform.Persistence.Migrations
+namespace EduCare.Modules.Platform.Persistence.Migrations
 {
     /// <inheritdoc />
     public partial class AddPlatformScopeControlPlaneRls : Migration

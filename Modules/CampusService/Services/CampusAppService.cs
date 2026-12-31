@@ -1,525 +1,487 @@
-using Microsoft.AspNetCore.Http;
-
-using EduCore.BuildingBlocks.Abstractions.Ports;
-
-using EduCore.BuildingBlocks.Security;
-
-using EduCore.BuildingBlocks.Domain.Abstractions;
-
-using EduCore.BuildingBlocks.Domain.Exceptions;
-
-using EduCore.Modules.Campus.Contracts;
-
-using EduCore.Modules.Campus.Domain;
-
-using EduCore.Modules.Campus.Persistence;
-
-using EduCore.BuildingBlocks.Abstractions.Security;
-
+using System.Text.Json;
+using EduCare.BuildingBlocks.Abstractions.Ports;
+using EduCare.BuildingBlocks.Abstractions.Security;
+using EduCare.BuildingBlocks.Application.Results;
+using EduCare.BuildingBlocks.Domain.Abstractions;
+using EduCare.BuildingBlocks.Domain.Exceptions;
+using EduCare.BuildingBlocks.Security;
+using EduCare.Modules.Campus.Contracts;
+using EduCare.Modules.Campus.Domain;
+using EduCare.Modules.Campus.Models;
+using EduCare.Modules.Campus.Persistence;
 using Microsoft.EntityFrameworkCore;
 
-using EduCore.BuildingBlocks.Application.Results;
+namespace EduCare.Modules.Campus.Services;
 
-using EduCore.Modules.Campus.Models;
-
-
-
-namespace EduCore.Modules.Campus.Services;
-
-
-
-public sealed class CampusAppService(IAuthorizationPolicyContext authz, CampusDbContext db, IClock clock, IGpsTelemetryProvider gps, IAuditEventRecorder audit)
-
+public sealed class CampusAppService(
+    IAuthorizationPolicyContext authz,
+    CampusDbContext db,
+    IClock clock,
+    IAuditEventRecorder audit,
+    IStudentDirectoryPort studentPort,
+    IEmployeeDirectoryPort employeePort)
 {
+    private static bool IsUniqueViolation(DbUpdateException ex) =>
+        ex.InnerException?.GetType().GetProperty("SqlState")?.GetValue(ex.InnerException) as string == "23505";
 
-
-    private static (AuthenticatedSessionSnapshot? Session, ServiceOutcome? Error) CheckAuthenticated(IAuthorizationPolicyContext ctx, bool allowDuringMfaSetup = false)
+    private static (AuthenticatedSessionSnapshot? Session, ServiceOutcome? Error) CheckAuthenticated(IAuthorizationPolicyContext ctx)
     {
         var session = ctx.CurrentSession;
         if (session is null) { return (null, ServiceOutcome.Fail(401, "UNAUTHENTICATED", "Authentication required", "Please sign in to continue.")); }
-        if (session.MfaSetupRequired && !allowDuringMfaSetup) { return (null, ServiceOutcome.Fail(403, "MFA_SETUP_REQUIRED", "MFA enrollment required", "Your role requires MFA enrollment before accessing this resource.")); }
+        if (session.MfaSetupRequired) { return (null, ServiceOutcome.Fail(403, "MFA_SETUP_REQUIRED", "MFA enrollment required", "Your role requires MFA enrollment before accessing this resource.")); }
+        if (!session.ActiveTenantId.HasValue) { return (null, ServiceOutcome.Fail(403, "TENANT_SCOPE_REQUIRED", "Tenant scope required", "Select an active institution tenant to perform this action.")); }
         return (session, null);
     }
 
-    private static (AuthenticatedSessionSnapshot? Session, ServiceOutcome? Error) CheckPermission(IAuthorizationPolicyContext ctx, string permissionCode, bool requireTenantScope = false, bool requirePlatformScope = false)
+    private static (AuthenticatedSessionSnapshot? Session, ServiceOutcome? Error) CheckPermission(IAuthorizationPolicyContext ctx, string permissionCode)
     {
         var (session, err) = CheckAuthenticated(ctx);
         if (err is not null || session is null) { return (null, err); }
-        if (requirePlatformScope && !session.IsPlatformMode) { return (null, ServiceOutcome.Fail(403, "PLATFORM_SCOPE_REQUIRED", "Platform scope required", "Switch to Platform Control Plane context to perform this action.")); }
-        if (requireTenantScope && !session.ActiveTenantId.HasValue) { return (null, ServiceOutcome.Fail(403, "TENANT_SCOPE_REQUIRED", "Tenant scope required", "Select an active institution tenant to perform this action.")); }
         if (!ctx.HasPermission(permissionCode)) { return (null, ServiceOutcome.Fail(403, "FORBIDDEN", "Access denied", $"Missing required permission '{permissionCode}'.")); }
         return (session, null);
     }
 
+    // ─── DASHBOARD ──────────────────────────────────────────────────────────
 
-    public async Task<ServiceOutcome> ListLibraryItemsAsync(CancellationToken ct)
-
+    public async Task<ServiceOutcome> GetDashboardAsync(CancellationToken ct)
     {
-        var (_, authErr) = CheckAuthenticated(authz, allowDuringMfaSetup: false);
-
-        if (authErr is not null) { return authErr; }
+        var (_, err) = CheckAuthenticated(authz);
+        if (err is not null) { return err; }
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        return ServiceOutcome.Ok(await db.LibraryItems.AsNoTracking().Include(i => i.Copies).OrderBy(i => i.Title).Take(100).ToListAsync(ct));
+        DateTimeOffset now = clock.UtcNow;
+
+        int titles = await db.LibraryItems.AsNoTracking().CountAsync(i => !i.IsArchived, ct);
+        int copies = await db.LibraryCopies.AsNoTracking().CountAsync(ct);
+        int activeLoans = await db.LibraryLoans.AsNoTracking().CountAsync(l => l.ReturnedAtUtc == null, ct);
+        int overdueLoans = await db.LibraryLoans.AsNoTracking().CountAsync(l => l.ReturnedAtUtc == null && l.DueAtUtc < now, ct);
+
+        int vehicles = await db.TransportVehicles.AsNoTracking().CountAsync(v => v.IsActive, ct);
+        int routes = await db.TransportRoutes.AsNoTracking().CountAsync(r => r.IsActive, ct);
+        int transportAssignments = await db.TransportAssignments.AsNoTracking().CountAsync(a => a.Status == "Active", ct);
+
+        int hostels = await db.Hostels.AsNoTracking().CountAsync(h => h.IsActive, ct);
+        int totalBeds = await db.HostelBeds.AsNoTracking().CountAsync(ct);
+        int occupiedBeds = await db.HostelBeds.AsNoTracking().CountAsync(b => b.Status == BedStatus.Occupied, ct);
+
+        int assets = await db.InventoryAssets.AsNoTracking().CountAsync(ct);
+        int lowStock = await db.InventoryAssets.AsNoTracking().CountAsync(a => a.QuantityOnHand <= a.ReorderLevel, ct);
+        int openMaintenance = await db.MaintenanceTickets.AsNoTracking().CountAsync(t => t.Status != "Resolved" && t.Status != "Closed", ct);
+
+        int activeVisitors = await db.VisitorLogs.AsNoTracking().CountAsync(v => v.CheckedOutAtUtc == null, ct);
+        int pendingGatePasses = await db.GatePasses.AsNoTracking().CountAsync(g => g.Status == GatePassStatus.Pending, ct);
+
+        return ServiceOutcome.Ok(new
+        {
+            libraryTitles = titles,
+            libraryCopies = copies,
+            activeLoans,
+            overdueLoans,
+            vehicles,
+            routes,
+            transportAssignments,
+            hostels,
+            totalBeds,
+            occupiedBeds,
+            occupancyPercent = totalBeds == 0 ? 0m : decimal.Round(occupiedBeds * 100m / totalBeds, 1),
+            assets,
+            lowStockAssets = lowStock,
+            openMaintenance,
+            activeVisitors,
+            pendingGatePasses
+        });
     }
 
+    // ─── LIBRARY POLICY ─────────────────────────────────────────────────────
 
-
-    public async Task<ServiceOutcome> CreateLibraryItemAsync(CreateLibraryItemRequest req, CancellationToken ct)
-
+    public async Task<ServiceOutcome> GetLibraryPolicyAsync(CancellationToken ct)
     {
-        var (session, authErr) = CheckPermission(authz, PermissionCodes.CampusLibraryManage, requireTenantScope: true, requirePlatformScope: false);
-
-        if (authErr is not null || session is null) { return authErr!; }
-        Guid tenantId = session.ActiveTenantId!.Value;
-        var item = new LibraryItem { TenantId = tenantId, Isbn = req.Isbn?.Trim(), Title = req.Title.Trim(), Author = req.Author.Trim(), Category = req.Category.Trim(), DailyFineRate = Math.Max(0m, decimal.Round(req.DailyFineRate, 4)) };
-        foreach (string bc in req.Barcodes.Distinct(StringComparer.OrdinalIgnoreCase))
-        {
-            item.Copies.Add(new LibraryCopy { TenantId = tenantId, LibraryItemId = item.Id, Barcode = bc.Trim().ToUpperInvariant(), Status = CopyStatus.Available });
-        }
+        var (session, err) = CheckAuthenticated(authz);
+        if (err is not null || session is null) { return err!; }
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        db.LibraryItems.Add(item);
+        var policy = await db.LibraryPolicies.AsNoTracking().FirstOrDefaultAsync(ct)
+            ?? new LibraryPolicy { TenantId = session.ActiveTenantId!.Value, UpdatedAtUtc = clock.UtcNow };
+        return ServiceOutcome.Ok(policy);
+    }
+
+    public async Task<ServiceOutcome> UpsertLibraryPolicyAsync(LibraryPolicyRequest req, string correlationId, CancellationToken ct)
+    {
+        var (session, err) = CheckPermission(authz, PermissionCodes.CampusLibraryManage);
+        if (err is not null || session is null) { return err!; }
+        if (req.StandardLoanDays < 1 || req.StandardLoanDays > 180 || req.MaxRenewals < 0 || req.MaxRenewals > 10 || req.DailyFineRate < 0m || req.MaxFineAmount < 0m || req.GracePeriodDays < 0)
+        {
+            return ServiceOutcome.Fail(400, "INVALID_POLICY", "Invalid policy", "Verify loan days, renewals, grace days, and fine amounts.");
+        }
+
+        Guid tenantId = session.ActiveTenantId!.Value;
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var policy = await db.LibraryPolicies.FirstOrDefaultAsync(ct);
+        if (policy is null)
+        {
+            policy = new LibraryPolicy { TenantId = tenantId };
+            db.LibraryPolicies.Add(policy);
+        }
+
+        policy.StandardLoanDays = req.StandardLoanDays;
+        policy.MaxRenewals = req.MaxRenewals;
+        policy.MaxBooksPerStudent = Math.Clamp(req.MaxBooksPerStudent, 1, 50);
+        policy.MaxBooksPerEmployee = Math.Clamp(req.MaxBooksPerEmployee, 1, 50);
+        policy.DailyFineRate = decimal.Round(req.DailyFineRate, 4);
+        policy.MaxFineAmount = decimal.Round(req.MaxFineAmount, 4);
+        policy.GracePeriodDays = req.GracePeriodDays;
+        policy.UpdatedAtUtc = clock.UtcNow;
+
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-        return ServiceOutcome.Created($"/api/v1/campus/library/items/{item.Id}", item);
+        await audit.RecordAsync(tenantId, null, session.UserId, "user", "campus.library_policy_updated", "library_policy", tenantId.ToString("D"), "succeeded", null, correlationId, null, cancellationToken: ct);
+        return ServiceOutcome.Ok(policy);
     }
 
+    // ─── LIBRARY CATALOG & COPIES ───────────────────────────────────────────
 
+    public Task<ServiceOutcome> ListLibraryItemsAsync(CancellationToken ct) =>
+        ListLibraryItemsAsync(null, null, false, ct);
 
-    public async Task<ServiceOutcome> IssueLoanAsync(IssueLoanRequest req, CancellationToken ct)
-
+    public async Task<ServiceOutcome> ListLibraryItemsAsync(string? search, string? category, bool includeArchived, CancellationToken ct)
     {
-        var (session, authErr) = CheckPermission(authz, PermissionCodes.CampusLibraryManage, requireTenantScope: true, requirePlatformScope: false);
+        var (_, err) = CheckAuthenticated(authz);
+        if (err is not null) { return err; }
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var query = db.LibraryItems.AsNoTracking().Include(i => i.Copies).AsQueryable();
+        if (!includeArchived) { query = query.Where(i => !i.IsArchived); }
+        if (!string.IsNullOrWhiteSpace(category))
+        {
+            string cat = category.Trim();
+            query = query.Where(i => EF.Functions.ILike(i.Category, cat));
+        }
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            string pattern = $"%{search.Trim()}%";
+            query = query.Where(i => EF.Functions.ILike(i.Title, pattern) || EF.Functions.ILike(i.Author, pattern) || (i.Isbn != null && EF.Functions.ILike(i.Isbn, pattern)));
+        }
 
-        if (authErr is not null || session is null) { return authErr!; }
+        var items = await query.OrderBy(i => i.Title).Take(200).ToListAsync(ct);
+        return ServiceOutcome.Ok(items);
+    }
+
+    public async Task<ServiceOutcome> CreateLibraryItemAsync(CreateLibraryItemRequest req, CancellationToken ct)
+    {
+        var (session, err) = CheckPermission(authz, PermissionCodes.CampusLibraryManage);
+        if (err is not null || session is null) { return err!; }
+        if (string.IsNullOrWhiteSpace(req.Title) || string.IsNullOrWhiteSpace(req.Author))
+        {
+            return ServiceOutcome.Fail(400, "VALIDATION_FAILED", "Invalid book details", "Title and author are required.");
+        }
+
+        Guid tenantId = session.ActiveTenantId!.Value;
+        var item = new LibraryItem
+        {
+            TenantId = tenantId,
+            BranchId = req.BranchId,
+            Isbn = req.Isbn?.Trim(),
+            Title = req.Title.Trim(),
+            Author = req.Author.Trim(),
+            Publisher = req.Publisher?.Trim(),
+            Edition = req.Edition?.Trim(),
+            RackLocation = req.RackLocation?.Trim(),
+            Category = string.IsNullOrWhiteSpace(req.Category) ? "General" : req.Category.Trim(),
+            DailyFineRate = Math.Max(0m, decimal.Round(req.DailyFineRate, 4))
+        };
+
+        foreach (string bc in (req.Barcodes ?? []).Where(b => !string.IsNullOrWhiteSpace(b)).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            item.Copies.Add(new LibraryCopy
+            {
+                TenantId = tenantId,
+                LibraryItemId = item.Id,
+                Barcode = bc.Trim().ToUpperInvariant(),
+                Status = CopyStatus.Available
+            });
+        }
+
+        try
+        {
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            db.LibraryItems.Add(item);
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            return ServiceOutcome.Created($"/api/v1/library/items/{item.Id}", item);
+        }
+        catch (DbUpdateException ex) when (IsUniqueViolation(ex))
+        {
+            return ServiceOutcome.Fail(409, "DUPLICATE_BARCODE", "Duplicate barcode", "One or more barcodes already exist in your library catalog.");
+        }
+    }
+
+    public async Task<ServiceOutcome> UpdateLibraryItemAsync(Guid itemId, UpdateLibraryItemRequest req, CancellationToken ct)
+    {
+        var (_, err) = CheckPermission(authz, PermissionCodes.CampusLibraryManage);
+        if (err is not null) { return err; }
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var item = await db.LibraryItems.FirstOrDefaultAsync(i => i.Id == itemId, ct);
+        if (item is null) { return ServiceOutcome.Fail(404, "ITEM_NOT_FOUND", "Not found", "Library book not found."); }
+
+        item.Isbn = req.Isbn?.Trim();
+        item.Title = req.Title.Trim();
+        item.Author = req.Author.Trim();
+        item.Publisher = req.Publisher?.Trim();
+        item.Edition = req.Edition?.Trim();
+        item.RackLocation = req.RackLocation?.Trim();
+        item.Category = string.IsNullOrWhiteSpace(req.Category) ? "General" : req.Category.Trim();
+        item.DailyFineRate = Math.Max(0m, decimal.Round(req.DailyFineRate, 4));
+        item.IsArchived = req.IsArchived;
+
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return ServiceOutcome.Ok(item);
+    }
+
+    public async Task<ServiceOutcome> AddLibraryCopiesAsync(Guid itemId, AddLibraryCopiesRequest req, CancellationToken ct)
+    {
+        var (session, err) = CheckPermission(authz, PermissionCodes.CampusLibraryManage);
+        if (err is not null || session is null) { return err!; }
+        var barcodes = (req.Barcodes ?? []).Where(b => !string.IsNullOrWhiteSpace(b)).Select(b => b.Trim().ToUpperInvariant()).Distinct().ToList();
+        if (barcodes.Count == 0)
+        {
+            return ServiceOutcome.Fail(400, "VALIDATION_FAILED", "No barcodes", "Provide at least one barcode.");
+        }
+
+        Guid tenantId = session.ActiveTenantId!.Value;
+        try
+        {
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            bool itemExists = await db.LibraryItems.AnyAsync(i => i.Id == itemId, ct);
+            if (!itemExists) { return ServiceOutcome.Fail(404, "ITEM_NOT_FOUND", "Not found", "Library book not found."); }
+
+            var added = barcodes.Select(bc => new LibraryCopy
+            {
+                TenantId = tenantId,
+                LibraryItemId = itemId,
+                Barcode = bc,
+                Status = CopyStatus.Available
+            }).ToList();
+            db.LibraryCopies.AddRange(added);
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            return ServiceOutcome.Created($"/api/v1/library/items/{itemId}/copies", added);
+        }
+        catch (DbUpdateException ex) when (IsUniqueViolation(ex))
+        {
+            return ServiceOutcome.Fail(409, "DUPLICATE_BARCODE", "Duplicate barcode", "One or more barcodes already exist in your library catalog.");
+        }
+    }
+
+    // ─── LIBRARY LOANS & FINES ──────────────────────────────────────────────
+
+    public async Task<ServiceOutcome> ListLibraryLoansAsync(string? status, Guid? borrowerUserId, CancellationToken ct)
+    {
+        var (session, err) = CheckAuthenticated(authz);
+        if (err is not null || session is null) { return err!; }
+        bool isManager = authz.HasPermission(PermissionCodes.CampusLibraryManage);
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        DateTimeOffset now = clock.UtcNow;
+        var query = db.LibraryLoans.AsNoTracking().AsQueryable();
+
+        if (!isManager) { query = query.Where(l => l.BorrowerUserId == session.UserId); }
+        else if (borrowerUserId.HasValue) { query = query.Where(l => l.BorrowerUserId == borrowerUserId.Value); }
+
+        string norm = (status ?? string.Empty).Trim().ToLowerInvariant();
+        if (norm == "active") { query = query.Where(l => l.ReturnedAtUtc == null); }
+        else if (norm == "overdue") { query = query.Where(l => l.ReturnedAtUtc == null && l.DueAtUtc < now); }
+        else if (norm == "returned") { query = query.Where(l => l.ReturnedAtUtc != null); }
+
+        var loans = await query.OrderByDescending(l => l.IssuedAtUtc).Take(200).ToListAsync(ct);
+        var copyIds = loans.Select(l => l.LibraryCopyId).Distinct().ToList();
+        var copies = await db.LibraryCopies.AsNoTracking().Where(c => copyIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, ct);
+        var itemIds = copies.Values.Select(c => c.LibraryItemId).Distinct().ToList();
+        var items = await db.LibraryItems.AsNoTracking().Where(i => itemIds.Contains(i.Id)).ToDictionaryAsync(i => i.Id, ct);
+
+        return ServiceOutcome.Ok(loans.Select(l =>
+        {
+            copies.TryGetValue(l.LibraryCopyId, out var copy);
+            LibraryItem? item = copy is not null && items.TryGetValue(copy.LibraryItemId, out var it) ? it : null;
+            return new
+            {
+                l.Id,
+                l.LibraryCopyId,
+                barcode = copy?.Barcode,
+                bookTitle = item?.Title,
+                bookAuthor = item?.Author,
+                l.BorrowerUserId,
+                l.BorrowerType,
+                l.BorrowerEntityId,
+                l.IssuedAtUtc,
+                l.DueAtUtc,
+                l.ReturnedAtUtc,
+                l.RenewalCount,
+                l.FineAmount,
+                l.FineStatus,
+                isOverdue = l.ReturnedAtUtc == null && l.DueAtUtc < now
+            };
+        }));
+    }
+
+    public async Task<ServiceOutcome> IssueLoanAsync(IssueLoanRequest req, string correlationId, CancellationToken ct)
+    {
+        var (session, err) = CheckPermission(authz, PermissionCodes.CampusLibraryManage);
+        if (err is not null || session is null) { return err!; }
+        Guid tenantId = session.ActiveTenantId!.Value;
+        string borrowerType = string.Equals(req.BorrowerType, "Employee", StringComparison.OrdinalIgnoreCase) ? "Employee" : "Student";
+
+        if (req.BorrowerEntityId.HasValue)
+        {
+            if (borrowerType == "Student")
+            {
+                var student = await studentPort.GetStudentByIdAsync(tenantId, req.BorrowerEntityId.Value, ct);
+                if (student is null) { return ServiceOutcome.Fail(404, "STUDENT_NOT_FOUND", "Student not found", "Referenced student does not exist in this institution."); }
+            }
+            else
+            {
+                var emp = await employeePort.GetEmployeeByIdAsync(tenantId, req.BorrowerEntityId.Value, ct);
+                if (emp is null) { return ServiceOutcome.Fail(404, "EMPLOYEE_NOT_FOUND", "Employee not found", "Referenced employee does not exist in this institution."); }
+            }
+        }
+
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var copy = await db.LibraryCopies.FirstOrDefaultAsync(c => c.Id == req.LibraryCopyId, ct);
-        if (copy is null) { return ServiceOutcome.Fail( 404, "COPY_NOT_FOUND", "Not found", "Book copy not found."); }
-        if (copy.Status != CopyStatus.Available) { return ServiceOutcome.Fail( 409, "COPY_UNAVAILABLE", "Unavailable", "Only available copies may be issued."); }
+        if (copy is null) { return ServiceOutcome.Fail(404, "COPY_NOT_FOUND", "Not found", "Book copy not found."); }
+        if (copy.Status != CopyStatus.Available)
+        {
+            return ServiceOutcome.Fail(409, "BOOK_COPY_UNAVAILABLE", "Unavailable", "Only available copies may be issued.");
+        }
+
+        var policy = await db.LibraryPolicies.AsNoTracking().FirstOrDefaultAsync(ct) ?? new LibraryPolicy { TenantId = tenantId };
+        int maxBooks = borrowerType == "Employee" ? policy.MaxBooksPerEmployee : policy.MaxBooksPerStudent;
+        int currentOpen = await db.LibraryLoans.CountAsync(l => l.BorrowerUserId == req.BorrowerUserId && l.ReturnedAtUtc == null, ct);
+        if (currentOpen >= maxBooks)
+        {
+            return ServiceOutcome.Fail(409, "BORROW_LIMIT_REACHED", "Borrow limit reached", $"Borrower already has {currentOpen} active loan(s) (limit {maxBooks}).");
+        }
+
         copy.Status = CopyStatus.Issued;
         DateTimeOffset now = clock.UtcNow;
-        var loan = new LibraryLoan { TenantId = session.ActiveTenantId!.Value, LibraryCopyId = copy.Id, BorrowerUserId = req.BorrowerUserId, IssuedAtUtc = now, DueAtUtc = now.AddDays(Math.Clamp(req.LoanDays, 1, 90)) };
+        int loanDays = Math.Clamp(req.LoanDays ?? policy.StandardLoanDays, 1, 180);
+        var loan = new LibraryLoan
+        {
+            TenantId = tenantId,
+            LibraryCopyId = copy.Id,
+            BorrowerUserId = req.BorrowerUserId,
+            BorrowerType = borrowerType,
+            BorrowerEntityId = req.BorrowerEntityId,
+            IssuedAtUtc = now,
+            DueAtUtc = now.AddDays(loanDays)
+        };
         db.LibraryLoans.Add(loan);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-        return ServiceOutcome.Created($"/api/v1/campus/library/loans/{loan.Id}", loan);
+
+        await audit.RecordAsync(tenantId, null, session.UserId, "user", "campus.library_loan_issued", "library_loan", loan.Id.ToString("D"), "succeeded", copy.Barcode, correlationId, null, cancellationToken: ct);
+        return ServiceOutcome.Created($"/api/v1/library/loans/{loan.Id}", loan);
     }
 
-
-
-    public async Task<ServiceOutcome> RenewLoanAsync(Guid loanId, CancellationToken ct)
-
+    public async Task<ServiceOutcome> RenewLoanAsync(Guid loanId, string correlationId, CancellationToken ct)
     {
-        var (_, authErr) = CheckPermission(authz, PermissionCodes.CampusLibraryManage, requireTenantScope: true, requirePlatformScope: false);
-
-        if (authErr is not null) { return authErr; }
+        var (session, err) = CheckPermission(authz, PermissionCodes.CampusLibraryManage);
+        if (err is not null || session is null) { return err!; }
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var loan = await db.LibraryLoans.FirstOrDefaultAsync(l => l.Id == loanId, ct);
-        if (loan is null) { return ServiceOutcome.Fail( 404, "LOAN_NOT_FOUND", "Not found", "Loan not found."); }
+        if (loan is null) { return ServiceOutcome.Fail(404, "LOAN_NOT_FOUND", "Not found", "Loan not found."); }
+
         try { LibraryFineCalculator.EnsureCanRenew(loan.RenewalCount, loan.ReturnedAtUtc); }
-        catch (DomainException ex) { return ServiceOutcome.Fail( 409, ex.ErrorCode, "Cannot renew", ex.Message); }
+        catch (DomainException ex)
+        {
+            string code = ex.ErrorCode == "RENEWAL_LIMIT_REACHED" ? "MAX_RENEWALS_REACHED" : ex.ErrorCode;
+            return ServiceOutcome.Fail(409, code, "Cannot renew", ex.Message);
+        }
+
+        var policy = await db.LibraryPolicies.AsNoTracking().FirstOrDefaultAsync(ct);
         loan.RenewalCount++;
-        loan.DueAtUtc = loan.DueAtUtc.AddDays(14);
+        loan.DueAtUtc = loan.DueAtUtc.AddDays(policy?.StandardLoanDays ?? 14);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
+
+        await audit.RecordAsync(session.ActiveTenantId, null, session.UserId, "user", "campus.library_loan_renewed", "library_loan", loan.Id.ToString("D"), "succeeded", $"renewal={loan.RenewalCount}", correlationId, null, cancellationToken: ct);
         return ServiceOutcome.Ok(loan);
     }
 
-
-
-    public async Task<ServiceOutcome> ReturnLoanAsync(Guid loanId, CancellationToken ct)
-
+    public async Task<ServiceOutcome> ReturnLoanAsync(Guid loanId, string correlationId, CancellationToken ct)
     {
-        var (_, authErr) = CheckPermission(authz, PermissionCodes.CampusLibraryManage, requireTenantScope: true, requirePlatformScope: false);
-
-        if (authErr is not null) { return authErr; }
+        var (session, err) = CheckPermission(authz, PermissionCodes.CampusLibraryManage);
+        if (err is not null || session is null) { return err!; }
+        Guid tenantId = session.ActiveTenantId!.Value;
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var loan = await db.LibraryLoans.FirstOrDefaultAsync(l => l.Id == loanId, ct);
-        if (loan is null) { return ServiceOutcome.Fail( 404, "LOAN_NOT_FOUND", "Not found", "Loan not found."); }
-        if (loan.ReturnedAtUtc.HasValue) { return ServiceOutcome.Fail( 409, "ALREADY_RETURNED", "Already returned", "Copy was already returned."); }
+        if (loan is null) { return ServiceOutcome.Fail(404, "LOAN_NOT_FOUND", "Not found", "Loan not found."); }
+        if (loan.ReturnedAtUtc.HasValue) { return ServiceOutcome.Fail(409, "ALREADY_RETURNED", "Already returned", "Copy was already returned."); }
+
         var copy = await db.LibraryCopies.FirstAsync(c => c.Id == loan.LibraryCopyId, ct);
         var item = await db.LibraryItems.AsNoTracking().FirstAsync(i => i.Id == copy.LibraryItemId, ct);
+        var policy = await db.LibraryPolicies.AsNoTracking().FirstOrDefaultAsync(ct);
         DateTimeOffset now = clock.UtcNow;
+
+        DateTimeOffset effectiveDue = policy is not null && policy.GracePeriodDays > 0
+            ? loan.DueAtUtc.AddDays(policy.GracePeriodDays)
+            : loan.DueAtUtc;
+        decimal rate = item.DailyFineRate > 0m ? item.DailyFineRate : (policy?.DailyFineRate ?? 0m);
+        decimal fine = LibraryFineCalculator.CalculateOverdueFine(effectiveDue, now, rate);
+        if (policy is not null && policy.MaxFineAmount > 0m && fine > policy.MaxFineAmount)
+        {
+            fine = policy.MaxFineAmount;
+        }
+
         loan.ReturnedAtUtc = now;
-        loan.FineAmount = LibraryFineCalculator.CalculateOverdueFine(loan.DueAtUtc, now, item.DailyFineRate);
-        loan.FineStatus = loan.FineAmount > 0m ? "Assessed" : "None";
+        loan.FineAmount = fine;
+        loan.FineStatus = fine > 0m ? "Assessed" : "None";
         copy.Status = CopyStatus.Available;
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
+
+        string? outboxType = fine > 0m ? "LibraryFineAssessed" : null;
+        string? outboxJson = fine > 0m
+            ? JsonSerializer.Serialize(new
+            {
+                eventId = Guid.CreateVersion7(),
+                tenantId,
+                loanId = loan.Id,
+                copy.Barcode,
+                itemTitle = item.Title,
+                loan.BorrowerUserId,
+                loan.BorrowerType,
+                loan.BorrowerEntityId,
+                fineAmount = fine,
+                assessedAtUtc = now
+            })
+            : null;
+        await audit.RecordAsync(tenantId, null, session.UserId, "user", "campus.library_loan_returned", "library_loan", loan.Id.ToString("D"), "succeeded", $"fine={fine}", correlationId, null, outboxEventType: outboxType, outboxPayloadJson: outboxJson, cancellationToken: ct);
         return ServiceOutcome.Ok(loan);
     }
 
-
+    public async Task<ServiceOutcome> ListLibraryAuditsAsync(CancellationToken ct)
+    {
+        var (_, err) = CheckPermission(authz, PermissionCodes.CampusLibraryManage);
+        if (err is not null) { return err; }
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        return ServiceOutcome.Ok(await db.LibraryInventoryAudits.AsNoTracking().OrderByDescending(a => a.AuditDate).Take(50).ToListAsync(ct));
+    }
 
     public async Task<ServiceOutcome> RecordLibraryAuditAsync(RecordLibraryAuditRequest req, CancellationToken ct)
-
     {
-        var (session, authErr) = CheckPermission(authz, PermissionCodes.CampusLibraryManage, requireTenantScope: true, requirePlatformScope: false);
-
-        if (authErr is not null || session is null) { return authErr!; }
-        var audit = new LibraryInventoryAudit { TenantId = session.ActiveTenantId!.Value, AuditDate = req.AuditDate, TotalExpected = req.TotalExpected, TotalScanned = req.TotalScanned, MissingCount = Math.Max(0, req.TotalExpected - req.TotalScanned), ConductedByUserId = session.UserId, Notes = req.Notes?.Trim() };
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        db.LibraryInventoryAudits.Add(audit);
-        await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
-        return ServiceOutcome.Created("/api/v1/campus/library/audits", audit);
-    }
-
-
-
-    public async Task<ServiceOutcome> ListVehiclesAsync(CancellationToken ct)
-
-    {
-        var (_, authErr) = CheckAuthenticated(authz, allowDuringMfaSetup: false);
-
-        if (authErr is not null) { return authErr; }
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        return ServiceOutcome.Ok(await db.TransportVehicles.AsNoTracking().OrderBy(v => v.RegistrationNumber).ToListAsync(ct));
-    }
-
-
-
-    public async Task<ServiceOutcome> CreateVehicleAsync(CreateVehicleRequest req, CancellationToken ct)
-
-    {
-        var (session, authErr) = CheckPermission(authz, PermissionCodes.CampusTransportManage, requireTenantScope: true, requirePlatformScope: false);
-
-        if (authErr is not null || session is null) { return authErr!; }
-        var v = new TransportVehicle { TenantId = session.ActiveTenantId!.Value, BranchId = req.BranchId, RegistrationNumber = req.RegistrationNumber.Trim().ToUpperInvariant(), Capacity = Math.Max(1, req.Capacity), DriverName = req.DriverName.Trim(), DriverPhone = req.DriverPhone.Trim(), GpsDeviceId = req.GpsDeviceId?.Trim() };
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        db.TransportVehicles.Add(v);
-        await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
-        return ServiceOutcome.Created($"/api/v1/campus/transport/vehicles/{v.Id}", v);
-    }
-
-
-
-    public async Task<ServiceOutcome> GetVehicleLocationAsync(Guid vehicleId, string correlationId, CancellationToken ct)
-
-    {
-        var (session, authErr) = CheckPermission(authz, PermissionCodes.StudentsRead, requireTenantScope: true, requirePlatformScope: false);
-
-        if (authErr is not null || session is null) { return authErr!; }
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var v = await db.TransportVehicles.AsNoTracking().FirstOrDefaultAsync(x => x.Id == vehicleId, ct);
-        if (v is null || string.IsNullOrWhiteSpace(v.GpsDeviceId)) { return ServiceOutcome.Fail( 404, "GPS_DEVICE_NOT_FOUND", "Not found", "Vehicle or GPS device is not configured."); }
-        await audit.RecordAsync(session.ActiveTenantId, v.BranchId, session.UserId, "user", "campus.gps_location_read", "transport_vehicle", vehicleId.ToString("D"), "succeeded", v.GpsDeviceId, correlationId, null, cancellationToken: ct);
-        return ServiceOutcome.Ok(await gps.GetLatestLocationAsync(v.GpsDeviceId, ct));
-    }
-
-
-
-    public async Task<ServiceOutcome> ListRoutesAsync(CancellationToken ct)
-
-    {
-        var (_, authErr) = CheckAuthenticated(authz, allowDuringMfaSetup: false);
-
-        if (authErr is not null) { return authErr; }
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        return ServiceOutcome.Ok(await db.TransportRoutes.AsNoTracking().Include(r => r.Stops).OrderBy(r => r.Code).ToListAsync(ct));
-    }
-
-
-
-    public async Task<ServiceOutcome> CreateRouteAsync(CreateRouteRequest req, CancellationToken ct)
-
-    {
-        var (session, authErr) = CheckPermission(authz, PermissionCodes.CampusTransportManage, requireTenantScope: true, requirePlatformScope: false);
-
-        if (authErr is not null || session is null) { return authErr!; }
-        Guid tenantId = session.ActiveTenantId!.Value;
-        var route = new TransportRoute { TenantId = tenantId, Code = req.Code.Trim().ToUpperInvariant(), Name = req.Name.Trim(), VehicleId = req.VehicleId, MonthlyFee = Math.Max(0m, decimal.Round(req.MonthlyFee, 4)) };
-        foreach (var s in req.Stops) { route.Stops.Add(new TransportStop { TenantId = tenantId, TransportRouteId = route.Id, StopName = s.StopName.Trim(), SortOrder = s.SortOrder, PickupTime = s.PickupTime }); }
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        db.TransportRoutes.Add(route);
-        await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
-        return ServiceOutcome.Created($"/api/v1/campus/transport/routes/{route.Id}", route);
-    }
-
-
-
-    public async Task<ServiceOutcome> AssignTransportAsync(AssignTransportRequest req, CancellationToken ct)
-
-    {
-        var (session, authErr) = CheckPermission(authz, PermissionCodes.CampusTransportManage, requireTenantScope: true, requirePlatformScope: false);
-
-        if (authErr is not null || session is null) { return authErr!; }
-        var a = new TransportAssignment { TenantId = session.ActiveTenantId!.Value, StudentId = req.StudentId, TransportRouteId = req.TransportRouteId, TransportStopId = req.TransportStopId, AssignedAtUtc = clock.UtcNow };
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        db.TransportAssignments.Add(a);
-        await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
-        return ServiceOutcome.Created("/api/v1/campus/transport/assignments", a);
-    }
-
-
-
-    public async Task<ServiceOutcome> ListHostelsAsync(CancellationToken ct)
-
-    {
-        var (_, authErr) = CheckAuthenticated(authz, allowDuringMfaSetup: false);
-
-        if (authErr is not null) { return authErr; }
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        return ServiceOutcome.Ok(await db.Hostels.AsNoTracking().Include(h => h.Rooms).ThenInclude(r => r.Beds).OrderBy(h => h.Code).ToListAsync(ct));
-    }
-
-
-
-    public async Task<ServiceOutcome> CreateHostelAsync(CreateHostelRequest req, CancellationToken ct)
-
-    {
-        var (session, authErr) = CheckPermission(authz, PermissionCodes.CampusHostelsManage, requireTenantScope: true, requirePlatformScope: false);
-
-        if (authErr is not null || session is null) { return authErr!; }
-        var h = new Hostel { TenantId = session.ActiveTenantId!.Value, BranchId = req.BranchId, Code = req.Code.Trim().ToUpperInvariant(), Name = req.Name.Trim(), GenderPolicy = req.GenderPolicy.Trim(), MonthlyFee = Math.Max(0m, decimal.Round(req.MonthlyFee, 4)) };
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        db.Hostels.Add(h);
-        await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
-        return ServiceOutcome.Created($"/api/v1/campus/hostels/{h.Id}", h);
-    }
-
-
-
-    public async Task<ServiceOutcome> CreateHostelRoomAsync(Guid hostelId, CreateHostelRoomRequest req, CancellationToken ct)
-
-    {
-        var (session, authErr) = CheckPermission(authz, PermissionCodes.CampusHostelsManage, requireTenantScope: true, requirePlatformScope: false);
-
-        if (authErr is not null || session is null) { return authErr!; }
-        Guid tenantId = session.ActiveTenantId!.Value;
-        var room = new HostelRoom { TenantId = tenantId, HostelId = hostelId, RoomNumber = req.RoomNumber.Trim().ToUpperInvariant(), TotalBeds = req.BedLabels.Count };
-        foreach (string label in req.BedLabels.Distinct(StringComparer.OrdinalIgnoreCase))
+        var (session, err) = CheckPermission(authz, PermissionCodes.CampusLibraryManage);
+        if (err is not null || session is null) { return err!; }
+        var row = new LibraryInventoryAudit
         {
-            room.Beds.Add(new HostelBed { TenantId = tenantId, HostelRoomId = room.Id, BedLabel = label.Trim().ToUpperInvariant(), Status = BedStatus.Available });
-        }
+            TenantId = session.ActiveTenantId!.Value,
+            AuditDate = req.AuditDate,
+            TotalExpected = Math.Max(0, req.TotalExpected),
+            TotalScanned = Math.Max(0, req.TotalScanned),
+            MissingCount = Math.Max(0, req.TotalExpected - req.TotalScanned),
+            ConductedByUserId = session.UserId,
+            Notes = req.Notes?.Trim()
+        };
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        db.HostelRooms.Add(room);
+        db.LibraryInventoryAudits.Add(row);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-        return ServiceOutcome.Created("/api/v1/campus/hostels/rooms", room);
+        return ServiceOutcome.Created("/api/v1/library/audits", row);
     }
-
-
-
-    public async Task<ServiceOutcome> AllocateBedAsync(AllocateHostelBedRequest req, CancellationToken ct)
-
-    {
-        var (session, authErr) = CheckPermission(authz, PermissionCodes.CampusHostelsManage, requireTenantScope: true, requirePlatformScope: false);
-
-        if (authErr is not null || session is null) { return authErr!; }
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var bed = await db.HostelBeds.FirstOrDefaultAsync(b => b.Id == req.HostelBedId, ct);
-        if (bed is null) { return ServiceOutcome.Fail( 404, "BED_NOT_FOUND", "Not found", "Hostel bed not found."); }
-        if (bed.Status != BedStatus.Available) { return ServiceOutcome.Fail( 409, "BED_UNAVAILABLE", "Unavailable", "Only available hostel beds can be allocated."); }
-        bed.Status = BedStatus.Occupied;
-        var alloc = new HostelAllocation { TenantId = session.ActiveTenantId!.Value, StudentId = req.StudentId, HostelBedId = bed.Id, MessPlan = req.MessPlan.Trim(), MonthlyMessFee = Math.Max(0m, decimal.Round(req.MonthlyMessFee, 4)), AllocatedAtUtc = clock.UtcNow };
-        db.HostelAllocations.Add(alloc);
-        await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
-        return ServiceOutcome.Created("/api/v1/campus/hostels/allocations", alloc);
-    }
-
-
-
-    public async Task<ServiceOutcome> VacateBedAsync(Guid allocationId, CancellationToken ct)
-
-    {
-        var (_, authErr) = CheckPermission(authz, PermissionCodes.CampusHostelsManage, requireTenantScope: true, requirePlatformScope: false);
-
-        if (authErr is not null) { return authErr; }
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var alloc = await db.HostelAllocations.FirstOrDefaultAsync(a => a.Id == allocationId, ct);
-        if (alloc is null) { return ServiceOutcome.Fail( 404, "ALLOCATION_NOT_FOUND", "Not found", "Hostel allocation not found."); }
-        alloc.VacatedAtUtc = clock.UtcNow;
-        var bed = await db.HostelBeds.FirstAsync(b => b.Id == alloc.HostelBedId, ct);
-        bed.Status = BedStatus.Available;
-        await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
-        return ServiceOutcome.Ok(alloc);
-    }
-
-
-
-    public async Task<ServiceOutcome> ListAssetsAsync(CancellationToken ct)
-
-    {
-        var (_, authErr) = CheckPermission(authz, PermissionCodes.CampusInventoryRead, requireTenantScope: true, requirePlatformScope: false);
-
-        if (authErr is not null) { return authErr; }
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        return ServiceOutcome.Ok(await db.InventoryAssets.AsNoTracking().OrderBy(a => a.AssetCode).ToListAsync(ct));
-    }
-
-
-
-    public async Task<ServiceOutcome> CreateAssetAsync(CreateAssetRequest req, CancellationToken ct)
-
-    {
-        var (session, authErr) = CheckPermission(authz, PermissionCodes.CampusInventoryManage, requireTenantScope: true, requirePlatformScope: false);
-
-        if (authErr is not null || session is null) { return authErr!; }
-        var a = new InventoryAsset { TenantId = session.ActiveTenantId!.Value, BranchId = req.BranchId, AssetCode = req.AssetCode.Trim().ToUpperInvariant(), Name = req.Name.Trim(), Category = req.Category.Trim(), QuantityOnHand = Math.Max(0, req.QuantityOnHand), UnitCost = Math.Max(0m, decimal.Round(req.UnitCost, 4)), Location = req.Location?.Trim() };
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        db.InventoryAssets.Add(a);
-        await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
-        return ServiceOutcome.Created("/api/v1/campus/assets", a);
-    }
-
-
-
-    public async Task<ServiceOutcome> ListMaintenanceAsync(CancellationToken ct)
-
-    {
-        var (_, authErr) = CheckPermission(authz, PermissionCodes.CampusInventoryRead, requireTenantScope: true, requirePlatformScope: false);
-
-        if (authErr is not null) { return authErr; }
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        return ServiceOutcome.Ok(await db.MaintenanceTickets.AsNoTracking().OrderByDescending(m => m.CreatedAtUtc).Take(100).ToListAsync(ct));
-    }
-
-
-
-    public async Task<ServiceOutcome> CreateMaintenanceAsync(CreateMaintenanceRequest req, CancellationToken ct)
-
-    {
-        var (session, authErr) = CheckPermission(authz, PermissionCodes.CampusInventoryManage, requireTenantScope: true, requirePlatformScope: false);
-
-        if (authErr is not null || session is null) { return authErr!; }
-        if (!session.ActiveTenantId.HasValue) { return ServiceOutcome.Fail( 403, "TENANT_SCOPE_REQUIRED", "Tenant required", "Select an active institution tenant."); }
-        var t = new MaintenanceTicket { TenantId = session.ActiveTenantId.Value, InventoryAssetId = req.InventoryAssetId, FacilityName = req.FacilityName.Trim(), IssueSummary = req.IssueSummary.Trim(), Priority = req.Priority.Trim(), EstimatedCost = Math.Max(0m, decimal.Round(req.EstimatedCost, 4)), ReportedByUserId = session.UserId, CreatedAtUtc = clock.UtcNow };
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        db.MaintenanceTickets.Add(t);
-        await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
-        return ServiceOutcome.Created("/api/v1/campus/maintenance", t);
-    }
-
-
-
-    public async Task<ServiceOutcome> ListVisitorsAsync(CancellationToken ct)
-
-    {
-        var (_, authErr) = CheckPermission(authz, PermissionCodes.CampusVisitorsManage, requireTenantScope: true, requirePlatformScope: false);
-
-        if (authErr is not null) { return authErr; }
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        return ServiceOutcome.Ok(await db.VisitorLogs.AsNoTracking().OrderByDescending(v => v.CheckedInAtUtc).Take(100).ToListAsync(ct));
-    }
-
-
-
-    public async Task<ServiceOutcome> CheckInVisitorAsync(CheckInVisitorRequest req, CancellationToken ct)
-
-    {
-        var (session, authErr) = CheckPermission(authz, PermissionCodes.CampusVisitorsManage, requireTenantScope: true, requirePlatformScope: false);
-
-        if (authErr is not null || session is null) { return authErr!; }
-        var v = new VisitorLog { TenantId = session.ActiveTenantId!.Value, BranchId = req.BranchId, VisitorName = req.VisitorName.Trim(), Phone = req.Phone.Trim(), Purpose = req.Purpose.Trim(), HostUserId = req.HostUserId, CheckedInAtUtc = clock.UtcNow };
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        db.VisitorLogs.Add(v);
-        await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
-        return ServiceOutcome.Created($"/api/v1/campus/visitors/{v.Id}", v);
-    }
-
-
-
-    public async Task<ServiceOutcome> CheckOutVisitorAsync(Guid visitorId, CancellationToken ct)
-
-    {
-        var (_, authErr) = CheckPermission(authz, PermissionCodes.CampusVisitorsManage, requireTenantScope: true, requirePlatformScope: false);
-
-        if (authErr is not null) { return authErr; }
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var v = await db.VisitorLogs.FirstOrDefaultAsync(x => x.Id == visitorId, ct);
-        if (v is null) { return ServiceOutcome.Fail( 404, "VISITOR_NOT_FOUND", "Not found", "Visitor log not found."); }
-        v.CheckedOutAtUtc = clock.UtcNow;
-        await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
-        return ServiceOutcome.Ok(v);
-    }
-
-
-
-    public async Task<ServiceOutcome> ListGatePassesAsync(CancellationToken ct)
-
-    {
-        var (_, authErr) = CheckPermission(authz, PermissionCodes.CampusGatepassRequest, requireTenantScope: true, requirePlatformScope: false);
-        if (authErr is not null)
-        {
-            var (_, apprErr) = CheckPermission(authz, PermissionCodes.CampusGatepassApprove, requireTenantScope: true, requirePlatformScope: false);
-            if (apprErr is not null) { return apprErr; }
-        }
-
-        if (authErr is not null) { return authErr; }
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        return ServiceOutcome.Ok(await db.GatePasses.AsNoTracking().OrderByDescending(g => g.IssuedAtUtc).Take(100).ToListAsync(ct));
-    }
-
-
-
-    public async Task<ServiceOutcome> RequestGatePassAsync(RequestGatePassRequest req, string correlationId, CancellationToken ct)
-
-    {
-        var (session, authErr) = CheckPermission(authz, PermissionCodes.CampusGatepassRequest, requireTenantScope: true, requirePlatformScope: false);
-
-        if (authErr is not null || session is null) { return authErr!; }
-        DateTimeOffset now = clock.UtcNow;
-        var pass = new GatePass { TenantId = session.ActiveTenantId!.Value, BranchId = req.BranchId, StudentId = req.StudentId, RequestedByUserId = session.UserId, AuthorizedPickupName = req.AuthorizedPickupName.Trim(), Reason = req.Reason.Trim(), PassCode = $"GP-{now:yyyyMMdd}-{Guid.CreateVersion7().ToString("N")[..6].ToUpperInvariant()}", Status = GatePassStatus.Pending, IssuedAtUtc = now };
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        db.GatePasses.Add(pass);
-        await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
-        await audit.RecordAsync(session.ActiveTenantId, req.BranchId, session.UserId, "user", "campus.gate_pass_requested", "gate_pass", pass.Id.ToString("D"), "succeeded", pass.PassCode, correlationId, null, cancellationToken: ct);
-        return ServiceOutcome.Created($"/api/v1/campus/gate-passes/{pass.Id}", pass);
-    }
-
-
-
-    public async Task<ServiceOutcome> ApproveGatePassAsync(Guid passId, string correlationId, CancellationToken ct)
-
-    {
-        var (session, authErr) = CheckPermission(authz, PermissionCodes.CampusGatepassApprove, requireTenantScope: true, requirePlatformScope: false);
-
-        if (authErr is not null || session is null) { return authErr!; }
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var pass = await db.GatePasses.FirstOrDefaultAsync(p => p.Id == passId, ct);
-        if (pass is null) { return ServiceOutcome.Fail( 404, "GATE_PASS_NOT_FOUND", "Not found", "Gate pass not found."); }
-        if (pass.Status != GatePassStatus.Pending) { return ServiceOutcome.Fail( 409, "INVALID_TRANSITION", "Invalid state", "Only pending gate passes can be approved."); }
-        pass.Status = GatePassStatus.Approved;
-        pass.ApprovedByUserId = session.UserId;
-        await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
-        await audit.RecordAsync(session.ActiveTenantId, pass.BranchId, session.UserId, "user", "campus.gate_pass_approved", "gate_pass", pass.Id.ToString("D"), "succeeded", pass.PassCode, correlationId, null, cancellationToken: ct);
-        return ServiceOutcome.Ok(pass);
-    }
-
-
-
-    public async Task<ServiceOutcome> RedeemGatePassAsync(Guid passId, string correlationId, CancellationToken ct)
-
-    {
-        var (session, authErr) = CheckPermission(authz, PermissionCodes.CampusGatepassApprove, requireTenantScope: true, requirePlatformScope: false);
-
-        if (authErr is not null || session is null) { return authErr!; }
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var pass = await db.GatePasses.FirstOrDefaultAsync(p => p.Id == passId, ct);
-        if (pass is null) { return ServiceOutcome.Fail( 404, "GATE_PASS_NOT_FOUND", "Not found", "Gate pass not found."); }
-        try { CampusSafetyRules.EnsureGatePassCanBeUsed(pass.Status); }
-        catch (DomainException ex) { return ServiceOutcome.Fail( 409, ex.ErrorCode, "Cannot redeem", ex.Message); }
-        pass.Status = GatePassStatus.Used;
-        pass.UsedAtUtc = clock.UtcNow;
-        await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
-        await audit.RecordAsync(session.ActiveTenantId, pass.BranchId, session.UserId, "user", "campus.gate_pass_redeemed", "gate_pass", pass.Id.ToString("D"), "succeeded", pass.PassCode, correlationId, null, cancellationToken: ct);
-        return ServiceOutcome.Ok(pass);
-    }
-
-
-
 }
-

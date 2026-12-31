@@ -4,7 +4,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 #nullable disable
 
-namespace EduCore.BuildingBlocks.Persistence.Foundation.Migrations
+namespace EduCare.BuildingBlocks.Persistence.Foundation.Migrations
 {
     /// <inheritdoc />
     public partial class AddDataProtectionKeys : Migration

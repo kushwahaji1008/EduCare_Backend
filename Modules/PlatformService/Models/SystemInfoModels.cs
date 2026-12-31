@@ -1,16 +1,16 @@
 using System.Diagnostics;
 using System.Reflection;
 using System.Runtime.InteropServices;
-using EduCore.BuildingBlocks.Application.Caching;
-using EduCore.BuildingBlocks.Application.Storage;
-using EduCore.BuildingBlocks.Domain.Abstractions;
-using EduCore.BuildingBlocks.Infrastructure.Caching;
-using EduCore.Modules.System.Persistence;
+using EduCare.BuildingBlocks.Application.Caching;
+using EduCare.BuildingBlocks.Application.Storage;
+using EduCare.BuildingBlocks.Domain.Abstractions;
+using EduCare.BuildingBlocks.Infrastructure.Caching;
+using EduCare.Modules.System.Persistence;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
-namespace EduCore.Modules.Platform.Models;
+namespace EduCare.Modules.Platform.Models;
 
 public sealed record DatabaseStatusDto(
     string Status,

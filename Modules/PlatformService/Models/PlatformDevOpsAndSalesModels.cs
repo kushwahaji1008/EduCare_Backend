@@ -1,4 +1,4 @@
-namespace EduCore.Modules.Platform.Models;
+namespace EduCare.Modules.Platform.Models;
 
 // Developer / SRE controls
 public sealed record UpsertFeatureFlagRequest(

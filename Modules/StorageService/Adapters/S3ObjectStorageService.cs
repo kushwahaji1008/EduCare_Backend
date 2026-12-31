@@ -4,10 +4,10 @@ using Amazon;
 using Amazon.Runtime;
 using Amazon.S3;
 using Amazon.S3.Model;
-using EduCore.BuildingBlocks.Application.Storage;
-using EduCore.BuildingBlocks.Domain.Exceptions;
+using EduCare.BuildingBlocks.Application.Storage;
+using EduCare.BuildingBlocks.Domain.Exceptions;
 
-namespace EduCore.BuildingBlocks.Infrastructure.Storage;
+namespace EduCare.BuildingBlocks.Infrastructure.Storage;
 
 /// <summary>
 /// Real S3-compatible private object storage adapter (AWS S3, Cloudflare R2, MinIO).
@@ -109,8 +109,8 @@ public sealed partial class S3ObjectStorageService : IObjectStorageService, IDis
             CannedACL = S3CannedACL.Private,
             AutoCloseStream = false
         };
-        request.Metadata["x-educore-tenant-id"] = tenantId.ToString("D");
-        request.Metadata["x-educore-sha256"] = sha256Hex;
+        request.Metadata["x-educare-tenant-id"] = tenantId.ToString("D");
+        request.Metadata["x-educare-sha256"] = sha256Hex;
 
         await client.PutObjectAsync(request, cancellationToken);
 
@@ -158,6 +158,86 @@ public sealed partial class S3ObjectStorageService : IObjectStorageService, IDis
         }, cancellationToken);
     }
 
+    public async Task PutAtExactKeyAsync(
+        Guid tenantId,
+        string objectKey,
+        Stream content,
+        string contentType,
+        string sha256Hex,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureTenantOwnsKey(tenantId, objectKey);
+        var client = _clientFactory.Value;
+
+        if (content.CanSeek)
+        {
+            content.Position = 0;
+        }
+
+        var request = new PutObjectRequest
+        {
+            BucketName = _options.BucketName!,
+            Key = objectKey,
+            InputStream = content,
+            ContentType = string.IsNullOrWhiteSpace(contentType) ? "application/octet-stream" : contentType,
+            CannedACL = S3CannedACL.Private,
+            AutoCloseStream = false
+        };
+        request.Metadata["x-educare-tenant-id"] = tenantId.ToString("D");
+        request.Metadata["x-educare-sha256"] = sha256Hex;
+
+        await client.PutObjectAsync(request, cancellationToken);
+    }
+
+    public async Task<(Stream Content, string ContentType, long ContentLength)> GetObjectStreamAsync(
+        Guid tenantId,
+        string objectKey,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureTenantOwnsKey(tenantId, objectKey);
+        var client = _clientFactory.Value;
+
+        var response = await client.GetObjectAsync(new GetObjectRequest
+        {
+            BucketName = _options.BucketName!,
+            Key = objectKey
+        }, cancellationToken);
+
+        return (response.ResponseStream, response.Headers.ContentType ?? "application/octet-stream", response.Headers.ContentLength);
+    }
+
+    public async Task PromoteQuarantineToVaultAsync(
+        Guid tenantId,
+        string quarantineKey,
+        string vaultKey,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureTenantOwnsKey(tenantId, quarantineKey);
+        EnsureTenantOwnsKey(tenantId, vaultKey);
+        var client = _clientFactory.Value;
+
+        await client.CopyObjectAsync(new CopyObjectRequest
+        {
+            SourceBucket = _options.BucketName!,
+            SourceKey = quarantineKey,
+            DestinationBucket = _options.BucketName!,
+            DestinationKey = vaultKey,
+            CannedACL = S3CannedACL.Private
+        }, cancellationToken);
+
+        await client.GetObjectMetadataAsync(new GetObjectMetadataRequest
+        {
+            BucketName = _options.BucketName!,
+            Key = vaultKey
+        }, cancellationToken);
+
+        await client.DeleteObjectAsync(new DeleteObjectRequest
+        {
+            BucketName = _options.BucketName!,
+            Key = quarantineKey
+        }, cancellationToken);
+    }
+
     public static void EnsureTenantOwnsKey(Guid tenantId, string objectKey)
     {
         if (tenantId == Guid.Empty)
@@ -165,10 +245,22 @@ public sealed partial class S3ObjectStorageService : IObjectStorageService, IDis
             throw new TenantContextMissingException();
         }
 
-        string expectedPrefix = $"tenants/{tenantId:N}/";
-        if (string.IsNullOrWhiteSpace(objectKey)
-            || objectKey.Contains("..", StringComparison.Ordinal)
-            || !objectKey.StartsWith(expectedPrefix, StringComparison.Ordinal))
+        if (string.IsNullOrWhiteSpace(objectKey) || objectKey.Contains("..", StringComparison.Ordinal))
+        {
+            throw new DomainException("STORAGE_TENANT_VIOLATION", "Object key does not belong to the active tenant boundary.");
+        }
+
+        string pN = $"tenants/{tenantId:N}/";
+        string pD = $"tenants/{tenantId:D}/";
+        string pQuarantine = $"quarantine/tenants/{tenantId:D}/";
+        string pVault = $"vault/tenants/{tenantId:D}/";
+
+        bool valid = objectKey.StartsWith(pN, StringComparison.Ordinal)
+            || objectKey.StartsWith(pD, StringComparison.Ordinal)
+            || objectKey.StartsWith(pQuarantine, StringComparison.Ordinal)
+            || objectKey.StartsWith(pVault, StringComparison.Ordinal);
+
+        if (!valid)
         {
             throw new DomainException("STORAGE_TENANT_VIOLATION", "Object key does not belong to the active tenant boundary.");
         }

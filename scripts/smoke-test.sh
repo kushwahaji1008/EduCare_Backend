@@ -11,4 +11,4 @@ if [[ "$STATUS" != "401" ]]; then
   echo "Expected 401 on anonymous /api/v1/auth/me, got ${STATUS}" >&2
   exit 1
 fi
-echo "EduCore smoke test PASSED."
+echo "EduCare smoke test PASSED."

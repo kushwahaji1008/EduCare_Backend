@@ -1,13 +1,15 @@
-using EduCore.BuildingBlocks.Abstractions.Security;
-using EduCore.BuildingBlocks.Application.Security;
-using EduCore.BuildingBlocks.Domain.Abstractions;
-using EduCore.BuildingBlocks.Infrastructure.Context;
-using EduCore.Modules.Identity.Contracts;
-using EduCore.Modules.Identity.Domain;
-using EduCore.Modules.Identity.Persistence;
+using EduCare.BuildingBlocks.Abstractions.Security;
+using EduCare.BuildingBlocks.Application.Caching;
+using EduCare.BuildingBlocks.Application.Security;
+using EduCare.BuildingBlocks.Domain.Abstractions;
+using EduCare.BuildingBlocks.Infrastructure.Context;
+using EduCare.Modules.Identity.Contracts;
+using EduCare.Modules.Identity.Domain;
+using EduCare.Modules.Identity.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
-namespace EduCore.Modules.Identity.Services;
+namespace EduCare.Modules.Identity.Services;
 
 public sealed class AuthorizationPolicyContext(IClock clock) : IAuthorizationPolicyContext
 {
@@ -56,10 +58,48 @@ public sealed class SessionAuthService(
     ScopedTenantContext tenantContext,
     ScopedCurrentActor currentActor,
     ITokenGenerator tokenGenerator,
-    IClock clock) : ISessionAuthenticator
+    IClock clock,
+    IServiceProvider serviceProvider) : ISessionAuthenticator
 {
-    public async Task<AuthenticatedSessionSnapshot?> AuthenticateSessionTokenAsync(
+    private static readonly TimeSpan PermissionCacheTtl = TimeSpan.FromMinutes(15);
+
+    private sealed record CachedPermissionSnapshot(
+        List<string> Roles,
+        List<string> Permissions,
+        bool AllBranchesAllowed,
+        List<Guid> AllowedBranchIds,
+        bool MfaSetupRequired);
+
+    private static string TenantPermVersionKey(Guid tenantId) => $"perms-ver:{tenantId:D}";
+    private static string UserPermCacheKey(Guid userId, Guid tenantId, string version) => $"perms:{userId:D}:{tenantId:D}:v{version}";
+
+    public async Task InvalidateUserPermissionsAsync(Guid userId, Guid tenantId, CancellationToken cancellationToken = default)
+    {
+        var cache = serviceProvider.GetService<IDistributedCacheService>();
+        if (cache is null) { return; }
+
+        string ver = await cache.GetAsync<string>(TenantPermVersionKey(tenantId), cancellationToken) ?? "1";
+        await cache.RemoveAsync(UserPermCacheKey(userId, tenantId, ver), cancellationToken);
+        await cache.RemoveAsync($"perms:{userId:D}:{tenantId:D}", cancellationToken);
+    }
+
+    public async Task InvalidateTenantPermissionsAsync(Guid tenantId, CancellationToken cancellationToken = default)
+    {
+        var cache = serviceProvider.GetService<IDistributedCacheService>();
+        if (cache is null) { return; }
+
+        string nextVer = Guid.NewGuid().ToString("N");
+        await cache.SetAsync(TenantPermVersionKey(tenantId), nextVer, TimeSpan.FromDays(30), cancellationToken);
+    }
+
+    public Task<AuthenticatedSessionSnapshot?> AuthenticateSessionTokenAsync(
         string rawSessionToken,
+        CancellationToken cancellationToken = default)
+        => AuthenticateWithClientAsync(rawSessionToken, null, cancellationToken);
+
+    public async Task<AuthenticatedSessionSnapshot?> AuthenticateWithClientAsync(
+        string rawSessionToken,
+        string? remoteIp,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(rawSessionToken))
@@ -118,6 +158,12 @@ public sealed class SessionAuthService(
             if (policy is not null)
             {
                 idleMinutes = Math.Clamp(policy.SessionIdleTimeoutMinutes, 5, 240);
+                if (remoteIp is not null && !IdentityDomainRules.IsIpAllowed(remoteIp, policy.IpAllowlistCidrs))
+                {
+                    tenantContext.Clear();
+                    currentActor.SetActor(null, "anonymous", isAuthenticated: false);
+                    return null;
+                }
             }
 
             if (now - session.LastSeenAtUtc > TimeSpan.FromMinutes(idleMinutes))
@@ -131,119 +177,112 @@ public sealed class SessionAuthService(
                 return null;
             }
 
-            var membership = await db.UserTenantMemberships
-                .AsNoTracking()
-                .Include(m => m.Roles)
-                    .ThenInclude(ur => ur.Role!)
-                        .ThenInclude(r => r.RolePermissions)
-                            .ThenInclude(rp => rp.Permission)
-                .Include(m => m.BranchAccesses)
-                .FirstOrDefaultAsync(m =>
-                    m.UserId == session.UserId
-                    && m.TenantId == tenantId
-                    && m.IsActive,
-                    cancellationToken);
-
-            if (membership is null)
+            var cache = serviceProvider.GetService<IDistributedCacheService>();
+            string cacheVer = "1";
+            CachedPermissionSnapshot? cachedPerms = null;
+            if (cache is not null)
             {
-                // Membership revoked since session creation: fail closed immediately
-                tenantContext.Clear();
-                currentActor.SetActor(null, "anonymous", isAuthenticated: false);
-                return null;
+                cacheVer = await cache.GetAsync<string>(TenantPermVersionKey(tenantId), cancellationToken) ?? "1";
+                cachedPerms = await cache.GetAsync<CachedPermissionSnapshot>(UserPermCacheKey(session.UserId, tenantId, cacheVer), cancellationToken);
             }
 
-            bool hasPrivilegedRole = false;
-            var roleIds = new List<Guid>(membership.Roles.Count);
-            foreach (var ur in membership.Roles)
+            if (cachedPerms is not null)
             {
-                if (ur.Role is null)
+                foreach (string r in cachedPerms.Roles) { roles.Add(r); }
+                foreach (string p in cachedPerms.Permissions) { permissions.Add(p); }
+                allBranchesAllowed = cachedPerms.AllBranchesAllowed;
+                foreach (Guid bid in cachedPerms.AllowedBranchIds) { allowedBranchIds.Add(bid); }
+                mfaSetupRequired = cachedPerms.MfaSetupRequired;
+                session.MfaSetupRequired = mfaSetupRequired;
+            }
+            else
+            {
+                var membership = await db.UserTenantMemberships
+                    .AsNoTracking()
+                    .Include(m => m.Roles)
+                        .ThenInclude(ur => ur.Role!)
+                            .ThenInclude(r => r.RolePermissions)
+                                .ThenInclude(rp => rp.Permission)
+                    .Include(m => m.BranchAccesses)
+                    .FirstOrDefaultAsync(m =>
+                        m.UserId == session.UserId
+                        && m.TenantId == tenantId
+                        && m.IsActive,
+                        cancellationToken);
+
+                if (membership is null)
                 {
-                    continue;
+                    // Membership revoked since session creation: fail closed immediately
+                    tenantContext.Clear();
+                    currentActor.SetActor(null, "anonymous", isAuthenticated: false);
+                    return null;
                 }
 
-                roleIds.Add(ur.Role.Id);
-                roles.Add(ur.Role.Code);
-                if (ur.Role.IsPrivileged)
+                bool hasPrivilegedRole = false;
+                var roleIds = new List<Guid>(membership.Roles.Count);
+                foreach (var ur in membership.Roles)
                 {
-                    hasPrivilegedRole = true;
-                }
-
-                foreach (var rp in ur.Role.RolePermissions)
-                {
-                    if (rp.Permission is not null && !rp.Permission.Code.StartsWith("platform.", StringComparison.Ordinal))
+                    if (ur.Role is null) { continue; }
+                    roleIds.Add(ur.Role.Id);
+                    roles.Add(ur.Role.Code);
+                    if (ur.Role.IsPrivileged) { hasPrivilegedRole = true; }
+                    foreach (var rp in ur.Role.RolePermissions)
                     {
-                        permissions.Add(rp.Permission.Code);
+                        if (rp.Permission is not null && !rp.Permission.Code.StartsWith("platform.", StringComparison.Ordinal))
+                        {
+                            permissions.Add(rp.Permission.Code);
+                        }
                     }
                 }
-            }
 
-            // Apply tenant-scoped role permission overrides (TenantOwner customizes roles for own tenant only)
-            if (roleIds.Count > 0)
-            {
-                var roleOverrides = await db.TenantRolePermissionOverrides
+                if (roleIds.Count > 0)
+                {
+                    var roleOverrides = await db.TenantRolePermissionOverrides
+                        .AsNoTracking()
+                        .Include(o => o.Permission)
+                        .Where(o => o.TenantId == tenantId && roleIds.Contains(o.RoleId))
+                        .ToListAsync(cancellationToken);
+
+                    foreach (var ov in roleOverrides)
+                    {
+                        if (ov.Permission is null || ov.Permission.Code.StartsWith("platform.", StringComparison.Ordinal)) { continue; }
+                        if (string.Equals(ov.Effect, "Allow", StringComparison.OrdinalIgnoreCase)) { permissions.Add(ov.Permission.Code); }
+                        else if (string.Equals(ov.Effect, "Deny", StringComparison.OrdinalIgnoreCase)) { permissions.Remove(ov.Permission.Code); }
+                    }
+                }
+
+                var userOverrides = await db.UserPermissionOverrides
                     .AsNoTracking()
                     .Include(o => o.Permission)
-                    .Where(o => o.TenantId == tenantId && roleIds.Contains(o.RoleId))
+                    .Where(o => o.TenantId == tenantId && o.MembershipId == membership.Id)
                     .ToListAsync(cancellationToken);
 
-                foreach (var ov in roleOverrides)
+                foreach (var ov in userOverrides)
                 {
-                    if (ov.Permission is null || ov.Permission.Code.StartsWith("platform.", StringComparison.Ordinal))
-                    {
-                        continue;
-                    }
-
-                    if (string.Equals(ov.Effect, "Allow", StringComparison.OrdinalIgnoreCase))
-                    {
-                        permissions.Add(ov.Permission.Code);
-                    }
-                    else if (string.Equals(ov.Effect, "Deny", StringComparison.OrdinalIgnoreCase))
-                    {
-                        permissions.Remove(ov.Permission.Code);
-                    }
-                }
-            }
-
-            // Apply tenant-scoped per-user permission overrides (explicit Deny wins over role grant)
-            var userOverrides = await db.UserPermissionOverrides
-                .AsNoTracking()
-                .Include(o => o.Permission)
-                .Where(o => o.TenantId == tenantId && o.MembershipId == membership.Id)
-                .ToListAsync(cancellationToken);
-
-            foreach (var ov in userOverrides)
-            {
-                if (ov.Permission is null || ov.Permission.Code.StartsWith("platform.", StringComparison.Ordinal))
-                {
-                    continue;
+                    if (ov.Permission is null || ov.Permission.Code.StartsWith("platform.", StringComparison.Ordinal)) { continue; }
+                    if (string.Equals(ov.Effect, "Allow", StringComparison.OrdinalIgnoreCase)) { permissions.Add(ov.Permission.Code); }
+                    else if (string.Equals(ov.Effect, "Deny", StringComparison.OrdinalIgnoreCase)) { permissions.Remove(ov.Permission.Code); }
                 }
 
-                if (string.Equals(ov.Effect, "Allow", StringComparison.OrdinalIgnoreCase))
-                {
-                    permissions.Add(ov.Permission.Code);
-                }
-                else if (string.Equals(ov.Effect, "Deny", StringComparison.OrdinalIgnoreCase))
-                {
-                    permissions.Remove(ov.Permission.Code);
-                }
-            }
+                bool hasMfa = await db.UserMfaMethods.AsNoTracking()
+                    .AnyAsync(m => m.UserId == session.UserId && m.MethodType == "Totp" && m.IsEnabled, cancellationToken);
+                bool policyRequiresAll = policy?.RequireMfaForAllUsers ?? false;
+                mfaSetupRequired = !hasMfa && (hasPrivilegedRole || policyRequiresAll);
+                session.MfaSetupRequired = mfaSetupRequired;
 
-            // Live MFA enforcement for all 6 privileged tenant roles (SEC-IAM-001)
-            bool hasMfa = await db.UserMfaMethods.AsNoTracking()
-                .AnyAsync(m => m.UserId == session.UserId && m.MethodType == "Totp" && m.IsEnabled, cancellationToken);
-            bool policyRequiresAll = policy?.RequireMfaForAllUsers ?? false;
-            mfaSetupRequired = !hasMfa && (hasPrivilegedRole || policyRequiresAll);
-            session.MfaSetupRequired = mfaSetupRequired;
-
-            foreach (var ba in membership.BranchAccesses)
-            {
-                if (ba.IsAllBranches)
+                foreach (var ba in membership.BranchAccesses)
                 {
-                    allBranchesAllowed = true;
+                    if (ba.IsAllBranches) { allBranchesAllowed = true; }
+                    else if (ba.BranchId.HasValue) { allowedBranchIds.Add(ba.BranchId.Value); }
                 }
-                else if (ba.BranchId.HasValue)
+
+                if (cache is not null)
                 {
-                    allowedBranchIds.Add(ba.BranchId.Value);
+                    await cache.SetAsync(
+                        UserPermCacheKey(session.UserId, tenantId, cacheVer),
+                        new CachedPermissionSnapshot(roles.ToList(), permissions.ToList(), allBranchesAllowed, allowedBranchIds.ToList(), mfaSetupRequired),
+                        PermissionCacheTtl,
+                        cancellationToken);
                 }
             }
 

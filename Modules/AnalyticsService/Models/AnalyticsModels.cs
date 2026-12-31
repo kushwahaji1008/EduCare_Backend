@@ -1,14 +1,14 @@
-using EduCore.Modules.Analytics.Contracts;
+using EduCare.Modules.Analytics.Contracts;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
-using EduCore.BuildingBlocks.Domain.Abstractions;
-using EduCore.BuildingBlocks.Domain.Exceptions;
-using EduCore.Modules.Automation.Contracts;
-using EduCore.Modules.Automation.Domain;
-using EduCore.Modules.Automation.Persistence;
+using EduCare.BuildingBlocks.Domain.Abstractions;
+using EduCare.BuildingBlocks.Domain.Exceptions;
+using EduCare.Modules.Automation.Contracts;
+using EduCare.Modules.Automation.Domain;
+using EduCare.Modules.Automation.Persistence;
 
-namespace EduCore.Modules.Analytics.Models;
+namespace EduCare.Modules.Analytics.Models;
 
 public sealed record CreateCustomFieldRequest(string EntityType, string FieldKey, string Label, CustomFieldDataType DataType, bool IsRequired, string? OptionsJson, bool AllowExport, string? ReadPermissionCode);
 

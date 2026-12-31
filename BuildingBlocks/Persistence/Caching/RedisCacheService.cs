@@ -1,9 +1,9 @@
 using System.Text.Json;
-using EduCore.BuildingBlocks.Application.Caching;
-using EduCore.BuildingBlocks.Domain.Exceptions;
+using EduCare.BuildingBlocks.Application.Caching;
+using EduCare.BuildingBlocks.Domain.Exceptions;
 using StackExchange.Redis;
 
-namespace EduCore.BuildingBlocks.Infrastructure.Caching;
+namespace EduCare.BuildingBlocks.Infrastructure.Caching;
 
 public sealed class RedisOptions
 {
@@ -11,7 +11,7 @@ public sealed class RedisOptions
 
     public bool Enabled { get; set; } = true;
     public string? ConnectionString { get; set; }
-    public string KeyPrefix { get; set; } = "educore:";
+    public string KeyPrefix { get; set; } = "educare:";
 
     public void ValidateOrThrow()
     {

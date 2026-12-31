@@ -1,7 +1,7 @@
-using EduCore.BuildingBlocks.Domain.Abstractions;
-using EduCore.BuildingBlocks.Domain.Exceptions;
+using EduCare.BuildingBlocks.Domain.Abstractions;
+using EduCare.BuildingBlocks.Domain.Exceptions;
 
-namespace EduCore.BuildingBlocks.Infrastructure.Context;
+namespace EduCare.BuildingBlocks.Infrastructure.Context;
 
 /// <summary>
 /// Scoped ambient tenant context. Starts unresolved (fail-closed) on every HTTP request

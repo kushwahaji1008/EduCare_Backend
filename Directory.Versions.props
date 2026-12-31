@@ -1,0 +1,103 @@
+<!-- Auto-generated from ../versions.json by scripts/bump-version.ps1. Do not edit manually. -->
+<Project>
+  <PropertyGroup>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <EduCarePlatformVersion>1.0.0</EduCarePlatformVersion>
+    <EduCareBuildingBlocksVersion>1.0.0</EduCareBuildingBlocksVersion>
+    <EduCareComponentVersion>1.0.0</EduCareComponentVersion>
+    <EduCareComponentNumericVersion>1.0.0</EduCareComponentNumericVersion>
+  </PropertyGroup>
+
+  <!-- Building Blocks -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'BuildingBlocks.Abstractions' Or '$(MSBuildProjectName)' == 'BuildingBlocks.Common' Or '$(MSBuildProjectName)' == 'BuildingBlocks.Messaging' Or '$(MSBuildProjectName)' == 'BuildingBlocks.Observability' Or '$(MSBuildProjectName)' == 'BuildingBlocks.Persistence' Or '$(MSBuildProjectName)' == 'BuildingBlocks.Security'">
+    <EduCareComponentVersion>1.0.0</EduCareComponentVersion>
+    <EduCareComponentNumericVersion>1.0.0</EduCareComponentNumericVersion>
+  </PropertyGroup>
+
+  <!-- Hosts -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'EduCare.Api'">
+    <EduCareComponentVersion>1.0.0</EduCareComponentVersion>
+    <EduCareComponentNumericVersion>1.0.0</EduCareComponentNumericVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'EduCare.HostComposition'">
+    <EduCareComponentVersion>1.0.0</EduCareComponentVersion>
+    <EduCareComponentNumericVersion>1.0.0</EduCareComponentNumericVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'EduCare.PlatformAdmin'">
+    <EduCareComponentVersion>1.0.0</EduCareComponentVersion>
+    <EduCareComponentNumericVersion>1.0.0</EduCareComponentNumericVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'EduCare.Worker'">
+    <EduCareComponentVersion>1.0.0</EduCareComponentVersion>
+    <EduCareComponentNumericVersion>1.0.0</EduCareComponentNumericVersion>
+  </PropertyGroup>
+
+  <!-- Modules -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'AcademicService'">
+    <EduCareComponentVersion>1.0.0</EduCareComponentVersion>
+    <EduCareComponentNumericVersion>1.0.0</EduCareComponentNumericVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'AdmissionsService'">
+    <EduCareComponentVersion>1.0.0</EduCareComponentVersion>
+    <EduCareComponentNumericVersion>1.0.0</EduCareComponentNumericVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'AnalyticsService'">
+    <EduCareComponentVersion>1.0.0</EduCareComponentVersion>
+    <EduCareComponentNumericVersion>1.0.0</EduCareComponentNumericVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'AttendanceService'">
+    <EduCareComponentVersion>1.0.0</EduCareComponentVersion>
+    <EduCareComponentNumericVersion>1.0.0</EduCareComponentNumericVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'CampusService'">
+    <EduCareComponentVersion>1.0.0</EduCareComponentVersion>
+    <EduCareComponentNumericVersion>1.0.0</EduCareComponentNumericVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'ExamService'">
+    <EduCareComponentVersion>1.0.0</EduCareComponentVersion>
+    <EduCareComponentNumericVersion>1.0.0</EduCareComponentNumericVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'FinanceService'">
+    <EduCareComponentVersion>1.0.0</EduCareComponentVersion>
+    <EduCareComponentNumericVersion>1.0.0</EduCareComponentNumericVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'HrService'">
+    <EduCareComponentVersion>1.0.0</EduCareComponentVersion>
+    <EduCareComponentNumericVersion>1.0.0</EduCareComponentNumericVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'IdentityService'">
+    <EduCareComponentVersion>1.0.0</EduCareComponentVersion>
+    <EduCareComponentNumericVersion>1.0.0</EduCareComponentNumericVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'LearningService'">
+    <EduCareComponentVersion>1.0.0</EduCareComponentVersion>
+    <EduCareComponentNumericVersion>1.0.0</EduCareComponentNumericVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'NotificationService'">
+    <EduCareComponentVersion>1.0.0</EduCareComponentVersion>
+    <EduCareComponentNumericVersion>1.0.0</EduCareComponentNumericVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'PayrollService'">
+    <EduCareComponentVersion>1.0.0</EduCareComponentVersion>
+    <EduCareComponentNumericVersion>1.0.0</EduCareComponentNumericVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'PlatformService'">
+    <EduCareComponentVersion>1.0.0</EduCareComponentVersion>
+    <EduCareComponentNumericVersion>1.0.0</EduCareComponentNumericVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'StorageService'">
+    <EduCareComponentVersion>1.0.0</EduCareComponentVersion>
+    <EduCareComponentNumericVersion>1.0.0</EduCareComponentNumericVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'StudentService'">
+    <EduCareComponentVersion>1.0.0</EduCareComponentVersion>
+    <EduCareComponentNumericVersion>1.0.0</EduCareComponentNumericVersion>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <Version>$(EduCareComponentVersion)</Version>
+    <InformationalVersion>$(EduCareComponentVersion)</InformationalVersion>
+    <AssemblyVersion>$(EduCareComponentNumericVersion).0</AssemblyVersion>
+    <FileVersion>$(EduCareComponentNumericVersion).0</FileVersion>
+  </PropertyGroup>
+</Project>

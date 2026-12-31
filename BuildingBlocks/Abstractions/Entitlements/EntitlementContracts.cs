@@ -1,4 +1,4 @@
-namespace EduCore.BuildingBlocks.Abstractions.Entitlements;
+namespace EduCare.BuildingBlocks.Abstractions.Entitlements;
 
 /// <summary>
 /// Canonical 18 SaaS feature entitlement keys enforced dynamically via plan_features

@@ -1,4 +1,4 @@
-namespace EduCore.Modules.Analytics.Contracts;
+namespace EduCare.Modules.Analytics.Contracts;
 
 public sealed record DashboardCountsDto(
     Guid TenantId,

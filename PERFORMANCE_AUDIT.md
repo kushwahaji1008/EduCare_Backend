@@ -1,4 +1,4 @@
-# EduCore — Performance Audit
+# EduCare — Performance Audit
 
 ## Implemented Optimizations
 1. **Frontend Bundle Code Splitting:** `React.lazy()` + `Suspense` route-level chunks + manual vendor chunks (`react-vendor`, `query-vendor`, `forms-vendor`, `icons-vendor`) keep the initial entry chunk compact (`index-CDeN9Pjp.js` `91.49 kB` gzip; `SupportPage` `4.24 kB` gzip; ERP feature modules `2.75–20.78 kB` raw).
@@ -9,13 +9,13 @@
    - `platform:active-notices` (60s TTL) — invalidated on notice create/update.
 4. **Compression & Reverse Proxy Tuning:**
    - ASP.NET Core Kestrel Brotli + Gzip (`CompressionLevel.Fastest`) enabled for JSON/problem+json while skipping `/api/v1/auth` for BREACH safety.
-   - Nginx `upstream educore_api { keepalive 32; }`, `gzip on`, immutable 1-year caching for `/assets/`, and **`gzip off;`** on `location /api/v1/auth/` to keep BREACH protection enforced end-to-end.
+   - Nginx `upstream educare_api { keepalive 32; }`, `gzip on`, immutable 1-year caching for `/assets/`, and **`gzip off;`** on `location /api/v1/auth/` to keep BREACH protection enforced end-to-end.
 5. **Query Hygiene & Indexes:**
    - `PageRequest` clamps page sizes (`<= 100`, `NFR-PERF-004`). Read paths use `AsNoTracking()` and EF Core `QuerySplittingBehavior.SplitQuery` on `PlatformModule` & `IdentityModule`.
    - Tenant-leading composite unique and lookup indexes on all hot access paths (`(tenant_id, invoice_number)`, `(tenant_id, student_id, occurred_at_utc)`, `(tenant_id, session_id, student_id)`, `(tenant_id, idempotency_key)`, `(provider_name, provider_event_id)`).
 6. **Duplicate-Submission Prevention (Low Overhead):**
    - React `<Button>` 500ms rapid-click lock + Promise auto-busy state, Blazor `ec-guard.js` 500ms capture-phase lock, client in-flight mutation deduplication, and backend Redis `SET NX PX` lock (`IdempotencyMiddleware`, 15s TTL on `X-Idempotency-Key` → `409 DUPLICATE_REQUEST`).
-7. **Async Offloading:** Transactional outbox + dedicated `EduCore.Worker` + queued export jobs (`report_export_jobs`).
+7. **Async Offloading:** Transactional outbox + dedicated `EduCare.Worker` + queued export jobs (`report_export_jobs`).
 
 ## Measured Local Warm End-to-End Latencies (29 December 2026)
 Measured from host through Nginx (`127.0.0.1:8080`) / Blazor (`127.0.0.1:5200`) to live Docker API + PostgreSQL 17 + Redis 7 (5 warm runs per endpoint):
@@ -32,7 +32,7 @@ Measured from host through Nginx (`127.0.0.1:8080`) / Blazor (`127.0.0.1:5200`) 
 
 > **Auth note:** Password login and password changes intentionally remain ~200–700 ms due to OWASP PBKDF2-HMAC-SHA512 (`210,000` iterations).
 
-## Load Test Targets (`scripts/load-test-k6.js` / `Tests/LoadTests/scenarios/educore-1k.js`)
+## Load Test Targets (`scripts/load-test-k6.js` / `Tests/LoadTests/scenarios/educare-1k.js`)
 - `NFR-PERF-001`: Read API p95 <= 500 ms.
 - `NFR-PERF-002`: Write API p95 <= 800 ms.
 - `NFR-PERF-003`: Dashboard summary p95 <= 1,000 ms.

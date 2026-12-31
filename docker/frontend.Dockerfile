@@ -1,6 +1,7 @@
 # Multi-stage non-root React + Vite + Nginx Dockerfile (SEC-OPS-002)
 FROM node:24-alpine AS build
 WORKDIR /app
+COPY versions.json /versions.json
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 COPY frontend/ ./

@@ -1,8 +1,8 @@
-using EduCore.BuildingBlocks.Application.Results;
-using EduCore.BuildingBlocks.Application.Storage;
-using EduCore.Modules.Storage.Contracts;
+using EduCare.BuildingBlocks.Application.Results;
+using EduCare.BuildingBlocks.Application.Storage;
+using EduCare.Modules.Storage.Contracts;
 
-namespace EduCore.Modules.Storage.Services;
+namespace EduCare.Modules.Storage.Services;
 
 public sealed class FileDownloadService(
     IDownloadTicketService tickets,

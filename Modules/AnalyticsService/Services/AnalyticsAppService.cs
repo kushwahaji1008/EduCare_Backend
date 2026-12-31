@@ -1,8 +1,8 @@
-using EduCore.Modules.Analytics.Contracts;
+using EduCare.Modules.Analytics.Contracts;
 
 using Microsoft.AspNetCore.Http;
 
-using EduCore.BuildingBlocks.Abstractions.Ports;
+using EduCare.BuildingBlocks.Abstractions.Ports;
 
 using System.Globalization;
 
@@ -10,29 +10,29 @@ using System.Text;
 
 using System.Text.Json;
 
-using EduCore.BuildingBlocks.Security;
+using EduCare.BuildingBlocks.Security;
 
-using EduCore.BuildingBlocks.Domain.Abstractions;
+using EduCare.BuildingBlocks.Domain.Abstractions;
 
-using EduCore.BuildingBlocks.Domain.Exceptions;
+using EduCare.BuildingBlocks.Domain.Exceptions;
 
-using EduCore.Modules.Automation.Contracts;
+using EduCare.Modules.Automation.Contracts;
 
-using EduCore.Modules.Automation.Domain;
+using EduCare.Modules.Automation.Domain;
 
-using EduCore.Modules.Automation.Persistence;
+using EduCare.Modules.Automation.Persistence;
 
-using EduCore.BuildingBlocks.Abstractions.Security;
+using EduCare.BuildingBlocks.Abstractions.Security;
 
 using Microsoft.EntityFrameworkCore;
 
-using EduCore.BuildingBlocks.Application.Results;
+using EduCare.BuildingBlocks.Application.Results;
 
-using EduCore.Modules.Analytics.Models;
+using EduCare.Modules.Analytics.Models;
 
 
 
-namespace EduCore.Modules.Analytics.Services;
+namespace EduCare.Modules.Analytics.Services;
 
 
 
@@ -189,7 +189,7 @@ public sealed class AnalyticsAppService(IAuthorizationPolicyContext authz, Autom
             TenantId = tenantId, Code = code, Version = nextVersion, Name = req.Name.Trim(),
             TriggerType = req.TriggerType, EventTypeOrCron = req.EventTypeOrCron.Trim(),
             ConditionsJson = req.ConditionsJson, ActionsJson = JsonSerializer.Serialize(req.ActionTypes),
-            ServiceIdentity = $"educore-workflow-svc:{tenantId:N}"[..Math.Min(80, 21 + 32)],
+            ServiceIdentity = $"educare-workflow-svc:{tenantId:N}"[..Math.Min(80, 21 + 32)],
             BoundedPermissionCsv = req.BoundedPermissionCsv.Trim(),
             CreatedByUserId = session.UserId, CreatedAtUtc = clock.UtcNow
         };

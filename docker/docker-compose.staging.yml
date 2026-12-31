@@ -1,5 +1,5 @@
 # =============================================================================
-# EduCore Docker Compose Staging Override (Prometheus + Grafana + TLS Ready)
+# EduCare Docker Compose Staging Override (Prometheus + Grafana + TLS Ready)
 # Usage: docker compose -f docker/docker-compose.yml -f docker/docker-compose.staging.yml up -d --build
 # =============================================================================
 services:

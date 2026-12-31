@@ -1,15 +1,15 @@
-using EduCore.Modules.Notification.Contracts;
+using EduCare.Modules.Notification.Contracts;
 using System.Text.Json;
-using EduCore.Api.Hubs;
-using EduCore.BuildingBlocks.Application.Messaging;
-using EduCore.BuildingBlocks.Domain.Abstractions;
-using EduCore.BuildingBlocks.Domain.Exceptions;
-using EduCore.Modules.Communications.Contracts;
-using EduCore.Modules.Communications.Domain;
-using EduCore.Modules.Communications.Persistence;
+using EduCare.Api.Hubs;
+using EduCare.BuildingBlocks.Application.Messaging;
+using EduCare.BuildingBlocks.Domain.Abstractions;
+using EduCare.BuildingBlocks.Domain.Exceptions;
+using EduCare.Modules.Communications.Contracts;
+using EduCare.Modules.Communications.Domain;
+using EduCare.Modules.Communications.Persistence;
 using Microsoft.AspNetCore.SignalR;
 
-namespace EduCore.Modules.Notification.Models;
+namespace EduCare.Modules.Notification.Models;
 
 public sealed record CreateTemplateRequest(string Code, NotificationChannel Channel, string Locale, string? SubjectTemplate, string BodyTemplate);
 

@@ -7,7 +7,7 @@ set -euo pipefail
 OUT_DIR="${1:-./backups}"
 mkdir -p "$OUT_DIR"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
-OUT_FILE="${OUT_DIR}/educore_${STAMP}.dump"
+OUT_FILE="${OUT_DIR}/educare_${STAMP}.dump"
 pg_dump -Fc --no-acl -f "$OUT_FILE" "$PGDATABASE"
 sha256sum "$OUT_FILE" > "${OUT_FILE}.sha256"
 echo "Backup created: ${OUT_FILE}"

@@ -1,12 +1,12 @@
-using EduCore.BuildingBlocks.Domain.Abstractions;
-using EduCore.BuildingBlocks.Infrastructure.Persistence;
-using EduCore.BuildingBlocks.Infrastructure.Persistence.Audit;
-using EduCore.BuildingBlocks.Infrastructure.Persistence.MultiTenancy;
-using EduCore.BuildingBlocks.Infrastructure.Persistence.Outbox;
-using EduCore.BuildingBlocks.Infrastructure.Persistence.Security;
+using EduCare.BuildingBlocks.Domain.Abstractions;
+using EduCare.BuildingBlocks.Infrastructure.Persistence;
+using EduCare.BuildingBlocks.Infrastructure.Persistence.Audit;
+using EduCare.BuildingBlocks.Infrastructure.Persistence.MultiTenancy;
+using EduCare.BuildingBlocks.Infrastructure.Persistence.Outbox;
+using EduCare.BuildingBlocks.Infrastructure.Persistence.Security;
 using Microsoft.EntityFrameworkCore;
 
-namespace EduCore.Modules.System.Persistence;
+namespace EduCare.Modules.System.Persistence;
 
 /// <summary>
 /// R0 foundation DbContext owning transactional outbox_messages and immutable audit_logs tables.
@@ -15,7 +15,7 @@ namespace EduCore.Modules.System.Persistence;
 public sealed class FoundationDbContext(
     DbContextOptions<FoundationDbContext> options,
     IClock clock,
-    ICurrentActor currentActor) : EduCoreDbContextBase(options, clock, currentActor)
+    ICurrentActor currentActor) : EduCareDbContextBase(options, clock, currentActor)
 {
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
     public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();

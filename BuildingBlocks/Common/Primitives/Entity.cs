@@ -1,6 +1,6 @@
-using EduCore.BuildingBlocks.Domain.Abstractions;
+using EduCare.BuildingBlocks.Domain.Abstractions;
 
-namespace EduCore.BuildingBlocks.Domain.Primitives;
+namespace EduCare.BuildingBlocks.Domain.Primitives;
 
 public interface IDomainEvent
 {

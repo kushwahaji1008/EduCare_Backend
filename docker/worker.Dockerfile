@@ -4,7 +4,8 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0-alpine AS build
 WORKDIR /src
 
 # Build configuration (context is repo root)
-COPY backend/global.json backend/Directory.Build.props backend/Directory.Build.targets backend/Directory.Packages.props backend/EduCore.sln ./
+COPY versions.json /versions.json
+COPY backend/global.json backend/Directory.Build.props backend/Directory.Versions.props backend/Directory.Build.targets backend/Directory.Packages.props backend/EduCare.sln ./
 
 # Shared projects & modules
 COPY backend/BuildingBlocks/ BuildingBlocks/
@@ -12,13 +13,13 @@ COPY backend/Modules/ Modules/
 COPY backend/Host/ Host/
 
 # Worker project
-COPY backend/Workers/EduCore.Worker/ Workers/EduCore.Worker/
+COPY backend/Workers/EduCare.Worker/ Workers/EduCare.Worker/
 
 # Restore
-RUN dotnet restore Workers/EduCore.Worker/EduCore.Worker.csproj
+RUN dotnet restore Workers/EduCare.Worker/EduCare.Worker.csproj
 
 # Publish
-RUN dotnet publish Workers/EduCore.Worker/EduCore.Worker.csproj \
+RUN dotnet publish Workers/EduCare.Worker/EduCare.Worker.csproj \
     -c Release \
     -o /app/publish \
     --no-restore \
@@ -37,4 +38,4 @@ COPY --from=build --chown=1654:1654 /app/publish ./
 
 USER 1654:1654
 
-ENTRYPOINT ["dotnet", "EduCore.Worker.dll"]
+ENTRYPOINT ["dotnet", "EduCare.Worker.dll"]

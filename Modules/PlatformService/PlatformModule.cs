@@ -1,12 +1,12 @@
-using EduCore.BuildingBlocks.Infrastructure.Persistence;
-using EduCore.Modules.Platform.Contracts;
-using EduCore.Modules.Platform.Persistence;
-using EduCore.Modules.Platform.Services;
+using EduCare.BuildingBlocks.Infrastructure.Persistence;
+using EduCare.Modules.Platform.Contracts;
+using EduCare.Modules.Platform.Persistence;
+using EduCare.Modules.Platform.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace EduCore.Modules.Platform;
+namespace EduCare.Modules.Platform;
 
 public static class PlatformModule
 {
@@ -36,23 +36,24 @@ public static class PlatformModule
         services.AddScoped<PlatformProvisioningService>();
         services.AddScoped<ITenantProvisioningService>(sp => sp.GetRequiredService<PlatformProvisioningService>());
         services.AddScoped<IEntitlementChecker>(sp => sp.GetRequiredService<PlatformProvisioningService>());
-        services.AddScoped<EduCore.BuildingBlocks.Abstractions.Entitlements.IEntitlementResolver, EntitlementResolverService>();
+        services.AddScoped<EduCare.BuildingBlocks.Abstractions.Entitlements.IEntitlementResolver, EntitlementResolverService>();
 
-        services.AddScoped<EduCore.Modules.Platform.Services.PlatformAdminAppService>();
+        services.AddScoped<EduCare.Modules.Platform.Services.PlatformAdminAppService>();
 
-        services.AddScoped<EduCore.Modules.Platform.Services.PlatformSettingsAppService>();
+        services.AddSingleton<EduCare.Modules.Platform.Services.DnsTxtLookupClient>();
+        services.AddScoped<EduCare.Modules.Platform.Services.PlatformSettingsAppService>();
 
-        services.AddScoped<EduCore.Modules.Platform.Services.SystemInfoAppService>();
+        services.AddScoped<EduCare.Modules.Platform.Services.SystemInfoAppService>();
 
-        services.AddScoped<EduCore.Modules.Platform.Services.TenantsAppService>();
+        services.AddScoped<EduCare.Modules.Platform.Services.TenantsAppService>();
 
-        services.AddScoped<EduCore.Modules.Platform.Services.PlatformTenantDatabasesAppService>();
-        services.AddScoped<EduCore.Modules.Platform.Services.PlatformSupportAppService>();
-        services.AddScoped<EduCore.Modules.Platform.Services.PlatformNoticesAppService>();
-        services.AddScoped<EduCore.Modules.Platform.Services.PlatformBillingAppService>();
-        services.AddScoped<EduCore.Modules.Platform.Services.PlatformDevOpsAppService>();
-        services.AddScoped<EduCore.Modules.Platform.Services.PlatformSalesAppService>();
-        services.AddScoped<EduCore.Modules.Platform.Services.PlatformComplianceAppService>();
+        services.AddScoped<EduCare.Modules.Platform.Services.PlatformTenantDatabasesAppService>();
+        services.AddScoped<EduCare.Modules.Platform.Services.PlatformSupportAppService>();
+        services.AddScoped<EduCare.Modules.Platform.Services.PlatformNoticesAppService>();
+        services.AddScoped<EduCare.Modules.Platform.Services.PlatformBillingAppService>();
+        services.AddScoped<EduCare.Modules.Platform.Services.PlatformDevOpsAppService>();
+        services.AddScoped<EduCare.Modules.Platform.Services.PlatformSalesAppService>();
+        services.AddScoped<EduCare.Modules.Platform.Services.PlatformComplianceAppService>();
         return services;
     }
 }

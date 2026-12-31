@@ -1,13 +1,13 @@
 using System.Collections.Concurrent;
-using EduCore.BuildingBlocks.Abstractions.MultiTenancy;
-using EduCore.BuildingBlocks.Application.Security;
-using EduCore.BuildingBlocks.Domain.Abstractions;
+using EduCare.BuildingBlocks.Abstractions.MultiTenancy;
+using EduCare.BuildingBlocks.Application.Security;
+using EduCare.BuildingBlocks.Domain.Abstractions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
-namespace EduCore.BuildingBlocks.Persistence.MultiTenancy;
+namespace EduCare.BuildingBlocks.Persistence.MultiTenancy;
 
 /// <summary>
 /// Thread-safe control-plane route cache mapping tenant IDs to their single decrypted
@@ -174,7 +174,7 @@ public sealed class TenantDatabaseRouter(
 
 public static class TenantDbContextExtensions
 {
-    public static DbContextOptionsBuilder UseEduCoreTenantDatabase(
+    public static DbContextOptionsBuilder UseEduCareTenantDatabase(
         this DbContextOptionsBuilder options,
         IServiceProvider serviceProvider,
         string migrationsHistoryTable)

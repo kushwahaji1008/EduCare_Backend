@@ -1,17 +1,17 @@
 using System.Globalization;
 using System.Text.Json;
-using EduCore.BuildingBlocks.Abstractions.Security;
-using EduCore.BuildingBlocks.Application.Pagination;
-using EduCore.BuildingBlocks.Application.Results;
-using EduCore.BuildingBlocks.Domain.Abstractions;
-using EduCore.Modules.Platform.Contracts;
-using EduCore.Modules.Platform.Domain;
-using EduCore.Modules.Platform.Models;
-using EduCore.Modules.Platform.Persistence;
+using EduCare.BuildingBlocks.Abstractions.Security;
+using EduCare.BuildingBlocks.Application.Pagination;
+using EduCare.BuildingBlocks.Application.Results;
+using EduCare.BuildingBlocks.Domain.Abstractions;
+using EduCare.Modules.Platform.Contracts;
+using EduCare.Modules.Platform.Domain;
+using EduCare.Modules.Platform.Models;
+using EduCare.Modules.Platform.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
-namespace EduCore.Modules.Platform.Services;
+namespace EduCare.Modules.Platform.Services;
 
 /// <summary>
 /// Manages SaaS subscription invoices, append-only immutable payment/refund/credit-note

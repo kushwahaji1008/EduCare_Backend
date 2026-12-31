@@ -1,20 +1,20 @@
 using System.Security.Cryptography;
 using System.Text;
-using EduCore.BuildingBlocks.Abstractions.Security;
-using EduCore.BuildingBlocks.Application.Results;
-using EduCore.BuildingBlocks.Application.Security;
+using EduCare.BuildingBlocks.Abstractions.Security;
+using EduCare.BuildingBlocks.Application.Results;
+using EduCare.BuildingBlocks.Application.Security;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.Extensions.Hosting;
 
-namespace EduCore.BuildingBlocks.Security;
+namespace EduCare.BuildingBlocks.Security;
 
 public static class AuthCookieNames
 {
-    public const string Session = "educore_sid";
-    public const string Refresh = "educore_rt";
-    public const string MfaChallenge = "educore_mfa";
+    public const string Session = "educare_sid";
+    public const string Refresh = "educare_rt";
+    public const string MfaChallenge = "educare_mfa";
     public const string Csrf = "XSRF-TOKEN";
     public const string CsrfHeader = "X-CSRF-TOKEN";
 }
@@ -240,7 +240,7 @@ public static class EndpointAuthzHelper
 /// Executes ASP.NET Core minimal-API IResult instances returned from module [ApiController]
 /// actions directly so status codes, Location headers, and RFC 9457 ProblemDetails remain exact.
 /// </summary>
-public sealed class EduCoreHttpResultFilter : IAsyncResultFilter
+public sealed class EduCareHttpResultFilter : IAsyncResultFilter
 {
     public async Task OnResultExecutionAsync(ResultExecutingContext context, ResultExecutionDelegate next)
     {

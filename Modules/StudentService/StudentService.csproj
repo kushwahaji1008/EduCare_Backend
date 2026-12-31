@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
-    <RootNamespace>EduCore.Modules.Students</RootNamespace>
+    <RootNamespace>EduCare.Modules.Students</RootNamespace>
     <AssemblyName>StudentService</AssemblyName>
     <OutputType>Exe</OutputType>
     <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>

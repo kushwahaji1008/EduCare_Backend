@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
 
-namespace EduCore.BuildingBlocks.Security;
+namespace EduCare.BuildingBlocks.Security;
 
 /// <summary>
 /// Central password strength and temporary password generation rules (SEC-IAM-005):

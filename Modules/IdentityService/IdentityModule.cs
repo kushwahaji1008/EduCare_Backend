@@ -1,13 +1,13 @@
-using EduCore.BuildingBlocks.Abstractions.Security;
-using EduCore.BuildingBlocks.Infrastructure.Persistence;
-using EduCore.Modules.Identity.Contracts;
-using EduCore.Modules.Identity.Persistence;
-using EduCore.Modules.Identity.Services;
+using EduCare.BuildingBlocks.Abstractions.Security;
+using EduCare.BuildingBlocks.Infrastructure.Persistence;
+using EduCare.Modules.Identity.Contracts;
+using EduCare.Modules.Identity.Persistence;
+using EduCare.Modules.Identity.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace EduCore.Modules.Identity;
+namespace EduCare.Modules.Identity;
 
 public static class IdentityModule
 {
@@ -40,11 +40,11 @@ public static class IdentityModule
         services.AddScoped<SessionAuthService>();
         services.AddScoped<ISessionAuthenticator>(sp => sp.GetRequiredService<SessionAuthService>());
 
-        services.AddScoped<EduCore.Modules.Identity.Services.IamAppService>();
+        services.AddScoped<EduCare.Modules.Identity.Services.IamAppService>();
 
-        services.AddScoped<EduCore.Modules.Identity.Services.AuthAppService>();
+        services.AddScoped<EduCare.Modules.Identity.Services.AuthAppService>();
 
-        services.AddScoped<EduCore.Modules.Identity.Services.PlatformStaffAppService>();
+        services.AddScoped<EduCare.Modules.Identity.Services.PlatformStaffAppService>();
         return services;
     }
 }

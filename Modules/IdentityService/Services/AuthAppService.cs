@@ -4,21 +4,21 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using EduCore.BuildingBlocks.Abstractions.Ports;
-using EduCore.BuildingBlocks.Abstractions.Security;
-using EduCore.BuildingBlocks.Application.Messaging;
-using EduCore.BuildingBlocks.Application.Results;
-using EduCore.BuildingBlocks.Application.Security;
-using EduCore.BuildingBlocks.Domain.Abstractions;
-using EduCore.BuildingBlocks.Domain.Exceptions;
-using EduCore.BuildingBlocks.Infrastructure.Context;
-using EduCore.BuildingBlocks.Security;
-using EduCore.Modules.Identity.Domain;
-using EduCore.Modules.Identity.Models;
-using EduCore.Modules.Identity.Persistence;
+using EduCare.BuildingBlocks.Abstractions.Ports;
+using EduCare.BuildingBlocks.Abstractions.Security;
+using EduCare.BuildingBlocks.Application.Messaging;
+using EduCare.BuildingBlocks.Application.Results;
+using EduCare.BuildingBlocks.Application.Security;
+using EduCare.BuildingBlocks.Domain.Abstractions;
+using EduCare.BuildingBlocks.Domain.Exceptions;
+using EduCare.BuildingBlocks.Infrastructure.Context;
+using EduCare.BuildingBlocks.Security;
+using EduCare.Modules.Identity.Domain;
+using EduCare.Modules.Identity.Models;
+using EduCare.Modules.Identity.Persistence;
 using Microsoft.EntityFrameworkCore;
 
-namespace EduCore.Modules.Identity.Services;
+namespace EduCare.Modules.Identity.Services;
 
 public sealed record AuthClientContext(
     string CorrelationId,
@@ -177,7 +177,7 @@ public sealed partial class AuthAppService(ITokenGenerator tokenGenerator, Ident
 
     {
         string token = cookies.EnsureCsrf();
-        return ServiceOutcome.Ok(new { csrfHeader = EduCore.BuildingBlocks.Security.AuthCookieNames.CsrfHeader, issued = !string.IsNullOrEmpty(token) });
+        return ServiceOutcome.Ok(new { csrfHeader = EduCare.BuildingBlocks.Security.AuthCookieNames.CsrfHeader, issued = !string.IsNullOrEmpty(token) });
     }
 
 
@@ -263,9 +263,9 @@ public sealed partial class AuthAppService(ITokenGenerator tokenGenerator, Ident
         {
             await emailSender.SendAsync(new EmailMessage(
                 email.ToLowerInvariant(),
-                "Your EduCore registration verification code",
-                $"<p>Use this 6-digit verification code to complete your EduCore institution registration:</p><p style=\"font-size:24px;font-weight:700;letter-spacing:4px;\">{WebUtility.HtmlEncode(otp)}</p><p>This code expires in 10 minutes and can be used once. If you did not request this, ignore this email.</p>",
-                $"Your EduCore registration verification code is: {otp}\nThis code expires in 10 minutes and can be used once.",
+                "Your EduCare registration verification code",
+                $"<p>Use this 6-digit verification code to complete your EduCare institution registration:</p><p style=\"font-size:24px;font-weight:700;letter-spacing:4px;\">{WebUtility.HtmlEncode(otp)}</p><p>This code expires in 10 minutes and can be used once. If you did not request this, ignore this email.</p>",
+                $"Your EduCare registration verification code is: {otp}\nThis code expires in 10 minutes and can be used once.",
                 null,
                 client.CorrelationId), cancellationToken);
         }
@@ -619,10 +619,33 @@ public sealed partial class AuthAppService(ITokenGenerator tokenGenerator, Ident
 
         if (!passwordHasher.VerifyPassword(request.Password ?? string.Empty, user.PasswordHash))
         {
-            user.FailedLoginCount++;
-            if (user.FailedLoginCount >= 5)
+            int maxAttempts = 5;
+            int lockoutMinutes = 15;
+            if (!SessionAuthService.IsPlatformAccount(user))
             {
-                user.LockoutEndsAtUtc = now.AddMinutes(15);
+                var defaultMem = await identityDb.UserTenantMemberships.AsNoTracking()
+                    .Where(m => m.UserId == user.Id && m.IsActive)
+                    .OrderByDescending(m => m.IsDefault)
+                    .FirstOrDefaultAsync(cancellationToken);
+                if (defaultMem is not null)
+                {
+                    tenantContext.SetVerifiedTenant(defaultMem.TenantId);
+                    await using var polTx = await identityDb.Database.BeginTransactionAsync(cancellationToken);
+                    var pol = await identityDb.SecurityPolicies.AsNoTracking()
+                        .FirstOrDefaultAsync(p => p.TenantId == defaultMem.TenantId, cancellationToken);
+                    if (pol is not null)
+                    {
+                        maxAttempts = Math.Clamp(pol.MaxFailedLoginAttempts, 3, 15);
+                        lockoutMinutes = Math.Clamp(pol.LockoutDurationMinutes, 5, 120);
+                    }
+                    tenantContext.Clear();
+                }
+            }
+
+            user.FailedLoginCount++;
+            if (user.FailedLoginCount >= maxAttempts)
+            {
+                user.LockoutEndsAtUtc = now.AddMinutes(lockoutMinutes);
             }
 
             user.UpdatedAtUtc = now;
@@ -656,6 +679,21 @@ public sealed partial class AuthAppService(ITokenGenerator tokenGenerator, Ident
 
         var (activeTenantId, activeBranchId, isPlatformMode, mfaSetupRequired) =
             await ResolveDefaultContextAsync(identityDb, tenantContext, currentActor, user, hasMfaEnabled: false, cancellationToken);
+
+        if (activeTenantId.HasValue)
+        {
+            tenantContext.SetVerifiedTenant(activeTenantId.Value);
+            await using var ipTx = await identityDb.Database.BeginTransactionAsync(cancellationToken);
+            var ipPolicy = await identityDb.SecurityPolicies.AsNoTracking()
+                .FirstOrDefaultAsync(p => p.TenantId == activeTenantId.Value, cancellationToken);
+            if (ipPolicy is not null && !IdentityDomainRules.IsIpAllowed(client.RemoteIp, ipPolicy.IpAllowlistCidrs))
+            {
+                await audit.RecordAsync(activeTenantId, activeBranchId, user.Id, "user", "auth.login", "user",
+                    user.Id.ToString("D"), "denied", "ip_not_allowlisted", client.CorrelationId, ipHash, cancellationToken: cancellationToken);
+                return ServiceOutcome.Fail(403, "IP_NOT_ALLOWED", "Network access denied",
+                    "Sign-in from your current IP address is blocked by your institution's security policy.");
+            }
+        }
 
         var (rawSid, rawRt, session) = await sessionService.IssueSessionAsync(
             user, activeTenantId, activeBranchId, isPlatformMode,
@@ -973,17 +1011,30 @@ public sealed partial class AuthAppService(ITokenGenerator tokenGenerator, Ident
 
         var policy = await identityDb.SecurityPolicies.AsNoTracking()
             .FirstOrDefaultAsync(p => p.TenantId == targetTenantId, cancellationToken);
+        if (policy is not null && !IdentityDomainRules.IsIpAllowed(client.RemoteIp, policy.IpAllowlistCidrs))
+        {
+            return ServiceOutcome.Fail(403, "IP_NOT_ALLOWED", "Network access denied",
+                "Switching to this institution from your current IP address is blocked by its security policy.");
+        }
+
         bool hasPrivileged = membership.Roles.Any(r => r.Role?.IsPrivileged == true);
         bool hasMfa = await identityDb.UserMfaMethods.AnyAsync(m => m.UserId == session.UserId && m.IsEnabled, cancellationToken);
         bool mfaSetupRequired = !hasMfa
             && (hasPrivileged || (policy is not null && policy.RequireMfaForAllUsers));
 
+        Guid? previousTenantId = dbSession.ActiveTenantId;
         dbSession.IsPlatformMode = false;
         dbSession.ActiveTenantId = targetTenantId;
         dbSession.ActiveBranchId = selectedBranchId;
         dbSession.MfaSetupRequired = mfaSetupRequired;
         await identityDb.SaveChangesAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
+
+        if (previousTenantId.HasValue)
+        {
+            await sessionService.InvalidateUserPermissionsAsync(session.UserId, previousTenantId.Value, cancellationToken);
+        }
+        await sessionService.InvalidateUserPermissionsAsync(session.UserId, targetTenantId, cancellationToken);
 
         await audit.RecordAsync(targetTenantId, selectedBranchId, session.UserId, "user", "auth.switch_context", "session",
             session.SessionId.ToString("D"), "succeeded", null, client.CorrelationId, null, cancellationToken: cancellationToken);
@@ -1058,7 +1109,7 @@ public sealed partial class AuthAppService(ITokenGenerator tokenGenerator, Ident
             {
                 await emailSender.SendAsync(new EmailMessage(
                     user.Email,
-                    "EduCore password reset request",
+                    "EduCare password reset request",
                     $"<p>Use this single-use token within 30 minutes to reset your password:</p><p><code>{rawToken}</code></p>",
                     $"Reset token (valid 30 min): {rawToken}",
                     null,
@@ -1096,7 +1147,7 @@ public sealed partial class AuthAppService(ITokenGenerator tokenGenerator, Ident
         }
 
         var user = await identityDb.Users.FirstAsync(u => u.Id == record.UserId, cancellationToken);
-        user.PasswordHash = passwordHasher.HashPassword(request.NewPassword);
+        user.PasswordHash = passwordHasher.HashPassword(request.NewPassword!);
         user.MustChangePassword = false;
         user.FailedLoginCount = 0;
         user.LockoutEndsAtUtc = null;
@@ -1127,6 +1178,19 @@ public sealed partial class AuthAppService(ITokenGenerator tokenGenerator, Ident
             return ServiceOutcome.Fail(400, "WEAK_PASSWORD", "Weak password", changePwErr);
         }
 
+        if (session.ActiveTenantId.HasValue)
+        {
+            tenantContext.SetVerifiedTenant(session.ActiveTenantId.Value);
+            await using var polTx = await identityDb.Database.BeginTransactionAsync(cancellationToken);
+            var pol = await identityDb.SecurityPolicies.AsNoTracking()
+                .FirstOrDefaultAsync(p => p.TenantId == session.ActiveTenantId.Value, cancellationToken);
+            if (pol is not null && (request.NewPassword ?? string.Empty).Length < Math.Clamp(pol.MinPasswordLength, 8, 64))
+            {
+                return ServiceOutcome.Fail(400, "WEAK_PASSWORD", "Password too short",
+                    $"Your institution requires passwords to be at least {pol.MinPasswordLength} characters long.");
+            }
+        }
+
         var user = await identityDb.Users.FirstAsync(u => u.Id == session.UserId, cancellationToken);
         if (!passwordHasher.VerifyPassword(request.CurrentPassword ?? string.Empty, user.PasswordHash))
         {
@@ -1134,14 +1198,14 @@ public sealed partial class AuthAppService(ITokenGenerator tokenGenerator, Ident
                 "Current password is incorrect.");
         }
 
-        if (passwordHasher.VerifyPassword(request.NewPassword, user.PasswordHash))
+        if (passwordHasher.VerifyPassword(request.NewPassword ?? string.Empty, user.PasswordHash))
         {
             return ServiceOutcome.Fail(400, "PASSWORD_UNCHANGED", "Invalid password",
                 "New password must differ from your current password.");
         }
 
         DateTimeOffset now = clock.UtcNow;
-        user.PasswordHash = passwordHasher.HashPassword(request.NewPassword);
+        user.PasswordHash = passwordHasher.HashPassword(request.NewPassword!);
         user.MustChangePassword = false;
         user.FailedLoginCount = 0;
         user.LockoutEndsAtUtc = null;
@@ -1353,7 +1417,7 @@ public sealed partial class AuthAppService(ITokenGenerator tokenGenerator, Ident
 
         await identityDb.SaveChangesAsync(cancellationToken);
 
-        string uri = totpService.BuildOtpAuthUri("EduCore", session.Email, base32Secret);
+        string uri = totpService.BuildOtpAuthUri("EduCare", session.Email, base32Secret);
         return ServiceOutcome.Ok(new { manualEntryKey = base32Secret, otpAuthUri = uri });
     }
 
@@ -1410,6 +1474,11 @@ public sealed partial class AuthAppService(ITokenGenerator tokenGenerator, Ident
 
         await identityDb.SaveChangesAsync(cancellationToken);
 
+        if (session.ActiveTenantId.HasValue)
+        {
+            await sessionService.InvalidateUserPermissionsAsync(session.UserId, session.ActiveTenantId.Value, cancellationToken);
+        }
+
         await audit.RecordAsync(session.ActiveTenantId, session.ActiveBranchId, session.UserId, "user",
             "identity.mfa_enabled", "user_mfa", method.Id.ToString("D"), "succeeded", null, client.CorrelationId, null, cancellationToken: cancellationToken);
 
@@ -1433,6 +1502,35 @@ public sealed partial class AuthAppService(ITokenGenerator tokenGenerator, Ident
         }
 
         var user = await identityDb.Users.FirstAsync(u => u.Id == session.UserId, cancellationToken);
+
+        // Enforce mandatory MFA: privileged roles and RequireMfaForAllUsers tenants cannot disable MFA.
+        bool hasPrivilegedTenantRole = false;
+        bool requireAllPolicy = false;
+        if (session.ActiveTenantId.HasValue)
+        {
+            tenantContext.SetVerifiedTenant(session.ActiveTenantId.Value);
+            await using var mfaTx = await identityDb.Database.BeginTransactionAsync(cancellationToken);
+            hasPrivilegedTenantRole = await identityDb.UserRoles
+                .AsNoTracking()
+                .AnyAsync(ur => ur.TenantId == session.ActiveTenantId.Value
+                    && ur.Membership!.UserId == user.Id
+                    && ur.Membership.IsActive
+                    && ur.Role!.IsPrivileged, cancellationToken);
+            requireAllPolicy = await identityDb.SecurityPolicies
+                .AsNoTracking()
+                .AnyAsync(p => p.TenantId == session.ActiveTenantId.Value && p.RequireMfaForAllUsers, cancellationToken);
+        }
+
+        if (!IdentityDomainRules.CanDisableMfa(
+            SessionAuthService.IsPlatformAccount(user),
+            SessionAuthService.ResolvePlatformRoleCode(user),
+            hasPrivilegedTenantRole,
+            requireAllPolicy))
+        {
+            return ServiceOutcome.Fail(403, "MFA_MANDATORY_FOR_ROLE", "MFA cannot be disabled",
+                "Multi-factor authentication is mandatory for your role or institution security policy and cannot be disabled.");
+        }
+
         if (!passwordHasher.VerifyPassword(request.Password ?? string.Empty, user.PasswordHash))
         {
             return ServiceOutcome.Fail( 401, "INVALID_PASSWORD", "Denied", "Current password is incorrect.");

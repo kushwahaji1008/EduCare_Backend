@@ -1,10 +1,10 @@
-using EduCore.BuildingBlocks.Abstractions.MultiTenancy;
-using EduCore.BuildingBlocks.Abstractions.Security;
-using EduCore.BuildingBlocks.Application.Results;
-using EduCore.Modules.Platform.Persistence;
+using EduCare.BuildingBlocks.Abstractions.MultiTenancy;
+using EduCare.BuildingBlocks.Abstractions.Security;
+using EduCare.BuildingBlocks.Application.Results;
+using EduCare.Modules.Platform.Persistence;
 using Microsoft.EntityFrameworkCore;
 
-namespace EduCore.Modules.Platform.Services;
+namespace EduCare.Modules.Platform.Services;
 
 public sealed class PlatformTenantDatabasesAppService(
     IAuthorizationPolicyContext authz,
@@ -70,7 +70,7 @@ public sealed class PlatformTenantDatabasesAppService(
         var modeErr = EnsureDedicatedAllowed();
         if (modeErr is not null) { return modeErr; }
 
-        EduCore.Modules.Platform.Domain.Tenant? tenant;
+        EduCare.Modules.Platform.Domain.Tenant? tenant;
         await using (var tx = await platformDb.Database.BeginTransactionAsync(cancellationToken))
         {
             tenant = await platformDb.Tenants.AsNoTracking().FirstOrDefaultAsync(t => t.Id == tenantId, cancellationToken);

@@ -802,9 +802,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM public.__ef_migrations_finance WHERE "migration_id" = '20261227224949_InitialFinance') THEN
     DO $$
     BEGIN
-        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'educore_app') THEN
-            REVOKE UPDATE, DELETE, TRUNCATE ON public.journal_entries FROM educore_app;
-            GRANT SELECT, INSERT ON public.journal_entries TO educore_app;
+        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'educare_app') THEN
+            REVOKE UPDATE, DELETE, TRUNCATE ON public.journal_entries FROM educare_app;
+            GRANT SELECT, INSERT ON public.journal_entries TO educare_app;
         END IF;
     END
     $$;
@@ -816,9 +816,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM public.__ef_migrations_finance WHERE "migration_id" = '20261227224949_InitialFinance') THEN
     DO $$
     BEGIN
-        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'educore_app') THEN
-            REVOKE UPDATE, DELETE, TRUNCATE ON public.journal_entry_lines FROM educore_app;
-            GRANT SELECT, INSERT ON public.journal_entry_lines TO educore_app;
+        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'educare_app') THEN
+            REVOKE UPDATE, DELETE, TRUNCATE ON public.journal_entry_lines FROM educare_app;
+            GRANT SELECT, INSERT ON public.journal_entry_lines TO educare_app;
         END IF;
     END
     $$;
@@ -830,9 +830,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM public.__ef_migrations_finance WHERE "migration_id" = '20261227224949_InitialFinance') THEN
     DO $$
     BEGIN
-        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'educore_app') THEN
-            REVOKE UPDATE, DELETE, TRUNCATE ON public.fee_ledger_entries FROM educore_app;
-            GRANT SELECT, INSERT ON public.fee_ledger_entries TO educore_app;
+        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'educare_app') THEN
+            REVOKE UPDATE, DELETE, TRUNCATE ON public.fee_ledger_entries FROM educare_app;
+            GRANT SELECT, INSERT ON public.fee_ledger_entries TO educare_app;
         END IF;
     END
     $$;
@@ -844,9 +844,9 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM public.__ef_migrations_finance WHERE "migration_id" = '20261227224949_InitialFinance') THEN
     DO $$
     BEGIN
-        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'educore_app') THEN
-            REVOKE UPDATE, DELETE, TRUNCATE ON public.payment_allocations FROM educore_app;
-            GRANT SELECT, INSERT ON public.payment_allocations TO educore_app;
+        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'educare_app') THEN
+            REVOKE UPDATE, DELETE, TRUNCATE ON public.payment_allocations FROM educare_app;
+            GRANT SELECT, INSERT ON public.payment_allocations TO educare_app;
         END IF;
     END
     $$;

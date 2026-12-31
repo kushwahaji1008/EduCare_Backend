@@ -1,4 +1,4 @@
-namespace EduCore.BuildingBlocks.Domain.Exceptions;
+namespace EduCare.BuildingBlocks.Domain.Exceptions;
 
 public class DomainException : Exception
 {

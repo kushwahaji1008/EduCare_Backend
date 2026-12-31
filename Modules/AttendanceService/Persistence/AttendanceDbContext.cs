@@ -1,14 +1,14 @@
-using EduCore.BuildingBlocks.Domain.Abstractions;
-using EduCore.BuildingBlocks.Infrastructure.Persistence;
-using EduCore.Modules.Attendance.Domain;
+using EduCare.BuildingBlocks.Domain.Abstractions;
+using EduCare.BuildingBlocks.Infrastructure.Persistence;
+using EduCare.Modules.Attendance.Domain;
 using Microsoft.EntityFrameworkCore;
 
-namespace EduCore.Modules.Attendance.Persistence;
+namespace EduCare.Modules.Attendance.Persistence;
 
 public sealed class AttendanceDbContext(
     DbContextOptions<AttendanceDbContext> options,
     IClock clock,
-    ICurrentActor currentActor) : EduCoreDbContextBase(options, clock, currentActor)
+    ICurrentActor currentActor) : EduCareDbContextBase(options, clock, currentActor)
 {
     public DbSet<AttendancePolicy> AttendancePolicies => Set<AttendancePolicy>();
     public DbSet<AttendanceSession> AttendanceSessions => Set<AttendanceSession>();
@@ -32,8 +32,12 @@ public sealed class AttendanceDbContext(
             b.HasKey(x => x.Id);
             b.HasAlternateKey(x => new { x.TenantId, x.Id }).HasName("ak_attendance_sessions_tenant_id");
             b.Property(x => x.SessionType).HasConversion<string>().HasMaxLength(24).IsRequired();
+            b.Property(x => x.ScopeType).HasMaxLength(20).IsRequired();
+            b.Property(x => x.Status).HasMaxLength(20).IsRequired();
             b.Property(x => x.EventName).HasMaxLength(160);
+            b.Property(x => x.CreatedBy).HasMaxLength(120).IsRequired();
             b.HasIndex(x => new { x.TenantId, x.SessionDate, x.BranchId });
+            b.HasIndex(x => new { x.TenantId, x.ScopeId, x.Status });
         });
 
         modelBuilder.Entity<StudentAttendance>(b =>
@@ -44,7 +48,6 @@ public sealed class AttendanceDbContext(
             b.Property(x => x.Status).HasConversion<string>().HasMaxLength(24).IsRequired();
             b.Property(x => x.Remarks).HasMaxLength(500);
             b.Property(x => x.Source).HasMaxLength(24).IsRequired();
-            // FR-ATT-003 / ACC-004: Database-level duplicate prevention per session + student
             b.HasIndex(x => new { x.TenantId, x.AttendanceSessionId, x.StudentId })
                 .IsUnique()
                 .HasDatabaseName("ux_student_attendance_session_student");
@@ -68,6 +71,7 @@ public sealed class AttendanceDbContext(
             b.Property(x => x.Status).HasMaxLength(24).IsRequired();
             b.Property(x => x.ApproverRemarks).HasMaxLength(500);
             b.HasIndex(x => new { x.TenantId, x.Status });
+            b.HasIndex(x => new { x.TenantId, x.StudentId });
             b.HasOne(x => x.StudentAttendance)
                 .WithMany()
                 .HasPrincipalKey(x => new { x.TenantId, x.Id })
@@ -89,11 +93,13 @@ public sealed class AttendanceDbContext(
             b.ToTable("attendance_devices");
             b.HasKey(x => x.Id);
             b.HasAlternateKey(x => new { x.TenantId, x.Id }).HasName("ak_attendance_devices_tenant_id");
-            b.Property(x => x.DeviceCode).HasMaxLength(64).IsRequired();
+            b.Property(x => x.DeviceCode).HasMaxLength(80).IsRequired();
             b.Property(x => x.DeviceType).HasMaxLength(24).IsRequired();
             b.Property(x => x.Label).HasMaxLength(120).IsRequired();
             b.Property(x => x.EncryptedSharedSecret).HasMaxLength(1024).IsRequired();
+            b.Property(x => x.ApiKeyHash).HasMaxLength(128);
             b.HasIndex(x => new { x.TenantId, x.DeviceCode }).IsUnique();
+            b.HasIndex(x => x.ApiKeyHash).HasDatabaseName("ix_attendance_devices_api_key_hash");
         });
 
         modelBuilder.Entity<AttendanceSyncLog>(b =>
@@ -102,6 +108,7 @@ public sealed class AttendanceDbContext(
             b.HasKey(x => x.Id);
             b.Property(x => x.Status).HasMaxLength(32).IsRequired();
             b.Property(x => x.ErrorSummary).HasMaxLength(1000);
+            b.Property(x => x.ErrorSummaryJson).HasColumnType("jsonb");
             b.HasIndex(x => new { x.TenantId, x.DeviceId, x.SyncedAtUtc });
             b.HasOne<AttendanceDevice>()
                 .WithMany()

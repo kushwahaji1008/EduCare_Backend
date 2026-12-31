@@ -1,9 +1,9 @@
-﻿using EduCore.BuildingBlocks.Infrastructure.Persistence;
+﻿using EduCare.BuildingBlocks.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace EduCore.Modules.Identity.Persistence.Migrations
+namespace EduCare.Modules.Identity.Persistence.Migrations
 {
     /// <inheritdoc />
     public partial class AddTenantPermissionOverridesAndApiKeys : Migration

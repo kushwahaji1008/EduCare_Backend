@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Configuration;
 
-namespace EduCore.BuildingBlocks.Observability;
+namespace EduCare.BuildingBlocks.Observability;
 
 /// <summary>
 /// Applies explicit security response headers on all API responses (SEC-API-003).
@@ -20,6 +20,7 @@ public sealed class SecurityHeadersMiddleware(
         headers["Cross-Origin-Opener-Policy"] = "same-origin";
         headers["Cross-Origin-Resource-Policy"] = "same-origin";
         headers["X-Permitted-Cross-Domain-Policies"] = "none";
+        headers[VersionManifest.HeaderName] = VersionManifest.Current.Platform;
 
         if (context.Request.Path.StartsWithSegments("/api"))
         {

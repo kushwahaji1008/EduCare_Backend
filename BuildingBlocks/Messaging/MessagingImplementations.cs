@@ -1,8 +1,8 @@
 using System.Threading.Channels;
-using EduCore.BuildingBlocks.Abstractions.Cqrs;
+using EduCare.BuildingBlocks.Abstractions.Cqrs;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace EduCore.BuildingBlocks.Messaging;
+namespace EduCare.BuildingBlocks.Messaging;
 
 public sealed class NativeCqrsDispatcher(IServiceProvider serviceProvider) : IDispatcher
 {
@@ -70,7 +70,7 @@ public sealed class OutboxWakeupSignal : IOutboxWakeupSignal
 
 public static class MessagingServiceCollectionExtensions
 {
-    public static IServiceCollection AddEduCoreMessaging(this IServiceCollection services)
+    public static IServiceCollection AddEduCareMessaging(this IServiceCollection services)
     {
         services.AddScoped<IDispatcher, NativeCqrsDispatcher>();
         services.AddSingleton<IEventBus, InProcessEventBus>();

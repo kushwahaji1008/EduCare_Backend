@@ -1,9 +1,9 @@
 using System.Security.Cryptography;
 using System.Text;
-using EduCore.BuildingBlocks.Application.Security;
+using EduCare.BuildingBlocks.Application.Security;
 using Microsoft.AspNetCore.DataProtection;
 
-namespace EduCore.BuildingBlocks.Infrastructure.Security;
+namespace EduCare.BuildingBlocks.Infrastructure.Security;
 
 /// <summary>
 /// OWASP-aligned PBKDF2-HMAC-SHA512 password hasher (210,000 iterations, 128-bit salt,
@@ -96,7 +96,7 @@ public sealed class CryptoTokenGenerator : ITokenGenerator
 
 public sealed class DataProtectionSecretProtector(IDataProtectionProvider provider) : ISecretProtector
 {
-    private readonly IDataProtector _protector = provider.CreateProtector("EduCore.Identity.Secrets.v1");
+    private readonly IDataProtector _protector = provider.CreateProtector("EduCare.Identity.Secrets.v1");
 
     public string Protect(string plaintext) => _protector.Protect(plaintext);
 

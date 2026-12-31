@@ -1,9 +1,9 @@
 using System.Net;
 using System.Net.Mail;
-using EduCore.BuildingBlocks.Application.Messaging;
-using EduCore.BuildingBlocks.Domain.Exceptions;
+using EduCare.BuildingBlocks.Application.Messaging;
+using EduCare.BuildingBlocks.Domain.Exceptions;
 
-namespace EduCore.BuildingBlocks.Infrastructure.Messaging;
+namespace EduCare.BuildingBlocks.Infrastructure.Messaging;
 
 /// <summary>
 /// Real SMTP email adapter (zero fake delivery).

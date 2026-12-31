@@ -1,26 +1,26 @@
-using EduCore.BuildingBlocks.Abstractions.MultiTenancy;
-using EduCore.BuildingBlocks.Application.Audit;
-using EduCore.BuildingBlocks.Application.Caching;
-using EduCore.BuildingBlocks.Application.Outbox;
-using EduCore.BuildingBlocks.Domain.Abstractions;
-using EduCore.BuildingBlocks.Infrastructure.Caching;
-using EduCore.BuildingBlocks.Infrastructure.Context;
-using EduCore.BuildingBlocks.Infrastructure.Persistence;
-using EduCore.BuildingBlocks.Infrastructure.Persistence.Audit;
-using EduCore.BuildingBlocks.Infrastructure.Persistence.Outbox;
-using EduCore.BuildingBlocks.Infrastructure.Time;
-using EduCore.BuildingBlocks.Persistence.MultiTenancy;
-using EduCore.Modules.System.Persistence;
+using EduCare.BuildingBlocks.Abstractions.MultiTenancy;
+using EduCare.BuildingBlocks.Application.Audit;
+using EduCare.BuildingBlocks.Application.Caching;
+using EduCare.BuildingBlocks.Application.Outbox;
+using EduCare.BuildingBlocks.Domain.Abstractions;
+using EduCare.BuildingBlocks.Infrastructure.Caching;
+using EduCare.BuildingBlocks.Infrastructure.Context;
+using EduCare.BuildingBlocks.Infrastructure.Persistence;
+using EduCare.BuildingBlocks.Infrastructure.Persistence.Audit;
+using EduCare.BuildingBlocks.Infrastructure.Persistence.Outbox;
+using EduCare.BuildingBlocks.Infrastructure.Time;
+using EduCare.BuildingBlocks.Persistence.MultiTenancy;
+using EduCare.Modules.System.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using StackExchange.Redis;
 
-namespace EduCore.BuildingBlocks.Persistence;
+namespace EduCare.BuildingBlocks.Persistence;
 
 public static class PersistenceServiceCollectionExtensions
 {
-    public static IServiceCollection AddEduCorePersistence(
+    public static IServiceCollection AddEduCarePersistence(
         this IServiceCollection services,
         IConfiguration configuration)
     {

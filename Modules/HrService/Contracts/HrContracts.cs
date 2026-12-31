@@ -1,11 +1,21 @@
-namespace EduCore.Modules.Hr.Contracts;
+namespace EduCare.Modules.Hr.Contracts;
 
 public enum EmployeeStatus
 {
     Onboarding = 1,
     Active = 2,
     OnNotice = 3,
-    Separated = 4
+    Separated = 4,
+    OnProbation = 5,
+    Suspended = 6
+}
+
+public enum EmploymentType
+{
+    FullTime = 1,
+    PartTime = 2,
+    Contract = 3,
+    VisitingFaculty = 4
 }
 
 public enum LeaveStatus

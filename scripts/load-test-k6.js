@@ -1,10 +1,10 @@
 // =============================================================================
-// EduCore Load Test (k6) — 1,000 Concurrent Active Sessions
+// EduCare Load Test (k6) — 1,000 Concurrent Active Sessions
 // Covers NFR-PERF-001 (read p95 <= 500ms), NFR-PERF-002 (write p95 <= 800ms),
 //        NFR-PERF-003 (dashboard p95 <= 1000ms), NFR-SCALE-001 (1,000 VUs).
 // Usage:
-//   BASE_URL=https://staging.educore.example \
-//   SESSION_COOKIE="educore_sid=...; XSRF-TOKEN=..." \
+//   BASE_URL=https://staging.educare.example \
+//   SESSION_COOKIE="educare_sid=...; XSRF-TOKEN=..." \
 //   CSRF_TOKEN="..." \
 //   k6 run scripts/load-test-k6.js
 // =============================================================================

@@ -1,14 +1,14 @@
-using EduCore.BuildingBlocks.Domain.Abstractions;
-using EduCore.BuildingBlocks.Infrastructure.Persistence;
-using EduCore.Modules.Students.Domain;
+using EduCare.BuildingBlocks.Domain.Abstractions;
+using EduCare.BuildingBlocks.Infrastructure.Persistence;
+using EduCare.Modules.Students.Domain;
 using Microsoft.EntityFrameworkCore;
 
-namespace EduCore.Modules.Students.Persistence;
+namespace EduCare.Modules.Students.Persistence;
 
 public sealed class StudentsDbContext(
     DbContextOptions<StudentsDbContext> options,
     IClock clock,
-    ICurrentActor currentActor) : EduCoreDbContextBase(options, clock, currentActor)
+    ICurrentActor currentActor) : EduCareDbContextBase(options, clock, currentActor)
 {
     public DbSet<Student> Students => Set<Student>();
     public DbSet<StudentProfile> StudentProfiles => Set<StudentProfile>();
@@ -18,6 +18,9 @@ public sealed class StudentsDbContext(
     public DbSet<StudentTransfer> StudentTransfers => Set<StudentTransfer>();
     public DbSet<StudentNote> StudentNotes => Set<StudentNote>();
     public DbSet<StudentDocument> StudentDocuments => Set<StudentDocument>();
+    public DbSet<StudentLifecycleHistory> StudentLifecycleHistories => Set<StudentLifecycleHistory>();
+    public DbSet<StudentImportJob> StudentImportJobs => Set<StudentImportJob>();
+    public DbSet<StudentImportError> StudentImportErrors => Set<StudentImportError>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -31,9 +34,12 @@ public sealed class StudentsDbContext(
             b.Property(x => x.LastName).HasMaxLength(100).IsRequired();
             b.Property(x => x.Email).HasMaxLength(256);
             b.Property(x => x.Phone).HasMaxLength(32);
+            b.Property(x => x.PhotoObjectKey).HasMaxLength(512);
+            b.Property(x => x.RollNumber).HasMaxLength(32);
             b.Property(x => x.Status).HasConversion<string>().HasMaxLength(32).IsRequired();
             b.HasIndex(x => new { x.TenantId, x.AdmissionNumber }).IsUnique();
             b.HasIndex(x => new { x.TenantId, x.BranchId, x.Status });
+            b.HasIndex(x => new { x.TenantId, x.LinkedUserId });
         });
 
         modelBuilder.Entity<StudentProfile>(b =>
@@ -152,6 +158,42 @@ public sealed class StudentsDbContext(
                 .HasPrincipalKey(x => new { x.TenantId, x.Id })
                 .HasForeignKey(x => new { x.TenantId, x.StudentId })
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<StudentLifecycleHistory>(b =>
+        {
+            b.ToTable("student_lifecycle_history");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.PreviousStatus).HasMaxLength(32).IsRequired();
+            b.Property(x => x.NewStatus).HasMaxLength(32).IsRequired();
+            b.Property(x => x.Reason).HasMaxLength(1000).IsRequired();
+            b.Property(x => x.CorrelationId).HasMaxLength(128).IsRequired();
+            b.HasIndex(x => new { x.TenantId, x.StudentId, x.CreatedAtUtc });
+            b.HasOne(x => x.Student)
+                .WithMany()
+                .HasPrincipalKey(x => new { x.TenantId, x.Id })
+                .HasForeignKey(x => new { x.TenantId, x.StudentId })
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<StudentImportJob>(b =>
+        {
+            b.ToTable("student_import_jobs");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.FileName).HasMaxLength(255).IsRequired();
+            b.Property(x => x.Status).HasMaxLength(32).IsRequired();
+            b.Property(x => x.StagedRowsJson).HasColumnType("jsonb");
+            b.HasIndex(x => new { x.TenantId, x.CreatedAtUtc });
+        });
+
+        modelBuilder.Entity<StudentImportError>(b =>
+        {
+            b.ToTable("student_import_errors");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.ColumnName).HasMaxLength(80).IsRequired();
+            b.Property(x => x.ErrorCode).HasMaxLength(64).IsRequired();
+            b.Property(x => x.ErrorMessage).HasMaxLength(500).IsRequired();
+            b.HasIndex(x => new { x.TenantId, x.ImportJobId, x.RowNumber });
         });
 
         base.OnModelCreating(modelBuilder);

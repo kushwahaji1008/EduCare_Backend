@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 #nullable disable
 #pragma warning disable CA1861
 
-namespace EduCore.Modules.Platform.Persistence.Migrations
+namespace EduCare.Modules.Platform.Persistence.Migrations
 {
     /// <inheritdoc />
     public partial class AddDevOpsSalesCompliance : Migration
@@ -148,14 +148,14 @@ namespace EduCore.Modules.Platform.Persistence.Migrations
 
                 DO $$
                 BEGIN
-                    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'educore_app') THEN
+                    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'educare_app') THEN
                         GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
                             public.platform_feature_flags,
                             public.platform_partners,
                             public.platform_trial_leads
-                            TO educore_app;
-                        GRANT SELECT, INSERT ON TABLE public.platform_partner_commissions TO educore_app;
-                        REVOKE UPDATE, DELETE, TRUNCATE ON TABLE public.platform_partner_commissions FROM educore_app;
+                            TO educare_app;
+                        GRANT SELECT, INSERT ON TABLE public.platform_partner_commissions TO educare_app;
+                        REVOKE UPDATE, DELETE, TRUNCATE ON TABLE public.platform_partner_commissions FROM educare_app;
                     END IF;
                 END
                 $$;

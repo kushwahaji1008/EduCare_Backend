@@ -1,4 +1,4 @@
-namespace EduCore.BuildingBlocks.Application.Messaging;
+namespace EduCare.BuildingBlocks.Application.Messaging;
 
 public sealed record EmailMessage(
     string ToAddress,
@@ -49,7 +49,7 @@ public sealed class SmtpOptions
     public string? Username { get; set; }
     public string? Password { get; set; }
     public string? FromAddress { get; set; }
-    public string FromName { get; set; } = "EduCore";
+    public string FromName { get; set; } = "EduCare";
     public bool UseTls { get; set; } = true;
 
     public bool IsConfigured =>

@@ -1,9 +1,9 @@
 using System.Data;
 using System.Data.Common;
-using EduCore.BuildingBlocks.Domain.Abstractions;
+using EduCare.BuildingBlocks.Domain.Abstractions;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 
-namespace EduCore.BuildingBlocks.Infrastructure.Persistence;
+namespace EduCare.BuildingBlocks.Infrastructure.Persistence;
 
 /// <summary>
 /// Enforces transaction-local PostgreSQL RLS session variables (`set_config(..., true)`)

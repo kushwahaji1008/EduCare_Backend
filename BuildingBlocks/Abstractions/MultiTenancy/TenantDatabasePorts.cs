@@ -1,4 +1,4 @@
-namespace EduCore.BuildingBlocks.Abstractions.MultiTenancy;
+namespace EduCare.BuildingBlocks.Abstractions.MultiTenancy;
 
 /// <summary>
 /// Per-tenant database isolation model:

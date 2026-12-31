@@ -1,4 +1,4 @@
-namespace EduCore.BuildingBlocks.Application.Audit;
+namespace EduCare.BuildingBlocks.Application.Audit;
 
 public sealed record AuditRecord(
     Guid? TenantId,

@@ -1,4 +1,4 @@
-namespace EduCore.Modules.Identity.Models;
+namespace EduCare.Modules.Identity.Models;
 
 public sealed record CreateMemberAccountRequest(
     string FullName,
@@ -33,4 +33,6 @@ public sealed record UpdateSecurityPolicyRequest(
     int SessionMaxLifetimeHours,
     int MaxFailedLoginAttempts,
     int LockoutDurationMinutes,
-    int StepUpWindowMinutes);
+    int StepUpWindowMinutes,
+    int MinPasswordLength = 8,
+    string? IpAllowlistCidrs = null);

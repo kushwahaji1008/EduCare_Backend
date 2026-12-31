@@ -1,4 +1,4 @@
-namespace EduCore.BuildingBlocks.Application.Security;
+namespace EduCare.BuildingBlocks.Application.Security;
 
 public interface IPasswordHasher
 {

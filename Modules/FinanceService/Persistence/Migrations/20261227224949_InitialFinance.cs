@@ -1,11 +1,11 @@
 ﻿#pragma warning disable CA1861
-using EduCore.BuildingBlocks.Infrastructure.Persistence;
+using EduCare.BuildingBlocks.Infrastructure.Persistence;
 using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace EduCore.Modules.Finance.Persistence.Migrations
+namespace EduCare.Modules.Finance.Persistence.Migrations
 {
     /// <inheritdoc />
     public partial class InitialFinance : Migration

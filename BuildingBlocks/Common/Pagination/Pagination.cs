@@ -1,4 +1,4 @@
-namespace EduCore.BuildingBlocks.Application.Pagination;
+namespace EduCare.BuildingBlocks.Application.Pagination;
 
 /// <summary>
 /// Enforces bounded pagination across all list endpoints (NFR-PERF-004).

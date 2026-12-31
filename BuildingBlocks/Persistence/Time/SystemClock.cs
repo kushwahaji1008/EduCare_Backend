@@ -1,6 +1,6 @@
-using EduCore.BuildingBlocks.Domain.Abstractions;
+using EduCare.BuildingBlocks.Domain.Abstractions;
 
-namespace EduCore.BuildingBlocks.Infrastructure.Time;
+namespace EduCare.BuildingBlocks.Infrastructure.Time;
 
 public sealed class SystemClock : IClock
 {

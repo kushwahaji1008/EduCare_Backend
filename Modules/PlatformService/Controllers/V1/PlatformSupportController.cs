@@ -1,10 +1,10 @@
-using EduCore.BuildingBlocks.Security;
-using EduCore.Modules.Platform.Models;
-using EduCore.Modules.Platform.Services;
+using EduCare.BuildingBlocks.Security;
+using EduCare.Modules.Platform.Models;
+using EduCare.Modules.Platform.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
-namespace EduCore.Modules.Platform.Controllers.V1;
+namespace EduCare.Modules.Platform.Controllers.V1;
 
 [ApiController]
 [Route("")]
@@ -38,8 +38,12 @@ public sealed class PlatformSupportController([FromServices] PlatformSupportAppS
         => (await service.UpdatePlatformTicketAsync(ticketId, request, HttpContext.TraceIdentifier, cancellationToken)).ToHttpResult(HttpContext);
 
     [HttpGet("/api/v1/platform/support-access")]
-    public async Task<IResult> ListPlatformGrantsAsync([FromQuery] string? status, CancellationToken cancellationToken)
-        => (await service.ListPlatformGrantsAsync(status, cancellationToken)).ToHttpResult(HttpContext);
+    public async Task<IResult> ListPlatformGrantsAsync([FromQuery] string? status, [FromQuery] Guid? tenantId, CancellationToken cancellationToken)
+        => (await service.ListPlatformGrantsAsync(status, cancellationToken, tenantId)).ToHttpResult(HttpContext);
+
+    [HttpGet("/api/v1/platform/tenants/{tenantId:guid}/support-access")]
+    public async Task<IResult> ListTenantSupportGrantsAsync([FromRoute] Guid tenantId, [FromQuery] string? status, CancellationToken cancellationToken)
+        => (await service.ListPlatformGrantsAsync(status, cancellationToken, tenantId)).ToHttpResult(HttpContext);
 
     [HttpPost("/api/v1/platform/support-access")]
     public async Task<IResult> RequestSupportAccessGrantAsync([FromBody] RequestSupportAccessGrantRequest request, CancellationToken cancellationToken)
@@ -50,6 +54,7 @@ public sealed class PlatformSupportController([FromServices] PlatformSupportAppS
         => (await service.DecideSupportAccessGrantAsync(grantId, request, HttpContext.TraceIdentifier, cancellationToken)).ToHttpResult(HttpContext);
 
     [HttpPost("/api/v1/platform/support-access/{grantId:guid}/revoke")]
+    [HttpDelete("/api/v1/platform/support-access/{grantId:guid}")]
     public async Task<IResult> RevokePlatformGrantAsync([FromRoute] Guid grantId, CancellationToken cancellationToken)
         => (await service.RevokePlatformGrantAsync(grantId, HttpContext.TraceIdentifier, cancellationToken)).ToHttpResult(HttpContext);
 

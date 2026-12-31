@@ -1,13 +1,13 @@
-using EduCore.BuildingBlocks.Application.Security;
-using EduCore.BuildingBlocks.Domain.Abstractions;
-using EduCore.BuildingBlocks.Domain.Exceptions;
-using EduCore.BuildingBlocks.Infrastructure.Context;
-using EduCore.Modules.Platform.Contracts;
-using EduCore.Modules.Platform.Domain;
-using EduCore.Modules.Platform.Persistence;
+using EduCare.BuildingBlocks.Application.Security;
+using EduCare.BuildingBlocks.Domain.Abstractions;
+using EduCare.BuildingBlocks.Domain.Exceptions;
+using EduCare.BuildingBlocks.Infrastructure.Context;
+using EduCare.Modules.Platform.Contracts;
+using EduCare.Modules.Platform.Domain;
+using EduCare.Modules.Platform.Persistence;
 using Microsoft.EntityFrameworkCore;
 
-namespace EduCore.Modules.Platform.Services;
+namespace EduCare.Modules.Platform.Services;
 
 public sealed class PlatformProvisioningService(
     PlatformDbContext db,

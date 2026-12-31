@@ -1,8 +1,8 @@
-using EduCore.BuildingBlocks.Security;
+using EduCare.BuildingBlocks.Security;
 
-using EduCore.Modules.Platform.Models;
+using EduCare.Modules.Platform.Models;
 
-using EduCore.Modules.Platform.Services;
+using EduCare.Modules.Platform.Services;
 
 using Microsoft.AspNetCore.Http;
 
@@ -12,7 +12,7 @@ using Microsoft.AspNetCore.RateLimiting;
 
 
 
-namespace EduCore.Modules.Platform.Controllers.V1;
+namespace EduCare.Modules.Platform.Controllers.V1;
 
 
 
@@ -29,6 +29,12 @@ public sealed class SystemController([FromServices] SystemInfoAppService service
     public async Task<IResult> GetSystemInfoAsync(CancellationToken cancellationToken)
 
         => (await service.GetSystemInfoAsync(HttpContext.TraceIdentifier, cancellationToken)).ToHttpResult(HttpContext);
+
+    [HttpGet("versions")]
+
+    public IResult GetVersions()
+
+        => SystemInfoAppService.GetVersions().ToHttpResult(HttpContext);
 
 
 

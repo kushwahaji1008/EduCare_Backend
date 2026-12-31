@@ -1,7 +1,7 @@
 using System.Text.Json.Serialization;
-using EduCore.Modules.Platform.Contracts;
+using EduCare.Modules.Platform.Contracts;
 
-namespace EduCore.Modules.Platform.Domain;
+namespace EduCare.Modules.Platform.Domain;
 
 public sealed class FeatureCatalogItem
 {
@@ -103,6 +103,11 @@ public sealed class TenantSettings
     public int WorkingDaysMask { get; set; } = 63; // Mon-Sat
     public int AcademicYearStartMonth { get; set; } = 4; // April (India baseline)
     public string DateFormat { get; set; } = "dd MMM yyyy";
+    public string? GstNumber { get; set; }
+    public string PrimaryColorHex { get; set; } = "#0f172a";
+    public string? LogoObjectKey { get; set; }
+    public int AttendanceThresholdPercent { get; set; } = 75;
+    public int LateFeeGraceDays { get; set; } = 5;
     public DateTimeOffset UpdatedAtUtc { get; set; }
 
     [JsonIgnore]
@@ -251,10 +256,12 @@ public sealed class TenantDomain
     public Guid TenantId { get; set; }
     public string Hostname { get; set; } = string.Empty;
     public string VerificationTokenHash { get; set; } = string.Empty;
-    public string Status { get; set; } = "PendingVerification"; // PendingVerification, Verified, Active, Disabled
+    public string Status { get; set; } = "PendingVerification"; // PendingVerification, Verified, Active, Disabled, Failed
     public bool IsPrimary { get; set; }
     public DateTimeOffset CreatedAtUtc { get; set; }
     public DateTimeOffset? VerifiedAtUtc { get; set; }
+    public DateTimeOffset? LastCheckedAtUtc { get; set; }
+    public string? VerificationError { get; set; }
 }
 
 public sealed class InstitutionHoliday
@@ -264,6 +271,7 @@ public sealed class InstitutionHoliday
     public Guid? BranchId { get; set; }
     public string Name { get; set; } = string.Empty;
     public DateOnly Date { get; set; }
+    public string Category { get; set; } = "Public"; // Public, Institutional, Vacation
     public bool IsOptional { get; set; }
     public string? Description { get; set; }
     public DateTimeOffset CreatedAtUtc { get; set; }

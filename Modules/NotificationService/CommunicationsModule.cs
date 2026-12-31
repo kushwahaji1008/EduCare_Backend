@@ -1,26 +1,26 @@
-using EduCore.BuildingBlocks.Application.Messaging;
-using EduCore.BuildingBlocks.Infrastructure.Messaging;
-using EduCore.BuildingBlocks.Abstractions.MultiTenancy;
-using EduCore.BuildingBlocks.Infrastructure.Persistence;
-using EduCore.BuildingBlocks.Persistence.MultiTenancy;
-using EduCore.Modules.Communications.Adapters;
-using EduCore.Modules.Communications.Contracts;
-using EduCore.Modules.Communications.Persistence;
+using EduCare.BuildingBlocks.Application.Messaging;
+using EduCare.BuildingBlocks.Infrastructure.Messaging;
+using EduCare.BuildingBlocks.Persistence.MultiTenancy;
+using EduCare.Modules.Communications.Adapters;
+using EduCare.Modules.Communications.Contracts;
+using EduCare.Modules.Communications.Persistence;
+using EduCare.Modules.Notification.Services;
+using EduCare.Modules.Notification.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace EduCore.Modules.Communications;
+namespace EduCare.Modules.Communications;
 
 public static class CommunicationsModule
 {
     public static IServiceCollection AddCommunicationsModule(this IServiceCollection services, IConfiguration configuration)
     {
-        string cs = configuration.GetConnectionString("Default")
+        _ = configuration.GetConnectionString("Default")
             ?? throw new InvalidOperationException("Missing 'ConnectionStrings:Default'.");
 
         services.AddDbContext<CommunicationsDbContext>((sp, options) =>
-            options.UseEduCoreTenantDatabase(sp, "__ef_migrations_communications"));
+            options.UseEduCareTenantDatabase(sp, "__ef_migrations_communications"));
 
         var smtpOptions = new SmtpOptions();
         configuration.GetSection(SmtpOptions.SectionName).Bind(smtpOptions);
@@ -32,6 +32,11 @@ public static class CommunicationsModule
         services.AddSingleton(smsOptions);
         services.AddHttpClient<ISmsSender, TwilioSmsSender>();
 
+        var msg91Options = new Msg91Options();
+        configuration.GetSection(Msg91Options.SectionName).Bind(msg91Options);
+        services.AddSingleton(msg91Options);
+        services.AddHttpClient<Msg91SmsProvider>();
+
         var waOptions = new WhatsAppOptions();
         configuration.GetSection(WhatsAppOptions.SectionName).Bind(waOptions);
         services.AddSingleton(waOptions);
@@ -42,7 +47,11 @@ public static class CommunicationsModule
         services.AddSingleton(pushOptions);
         services.AddHttpClient<IPushSender, FcmPushSender>();
 
-        services.AddScoped<EduCore.Modules.Notification.Services.NotificationsAppService>();
+        services.AddScoped<MessageCreditService>();
+        services.AddSingleton<NotificationRealtimePublisher>();
+        services.AddHostedService<RedisSignalRBackplaneService>();
+        services.AddScoped<NotificationsAppService>();
+        services.AddScoped<NotificationEnterpriseService>();
         return services;
     }
 }

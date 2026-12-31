@@ -1,14 +1,14 @@
-using EduCore.BuildingBlocks.Domain.Abstractions;
-using EduCore.BuildingBlocks.Infrastructure.Persistence;
-using EduCore.Modules.Platform.Domain;
+using EduCare.BuildingBlocks.Domain.Abstractions;
+using EduCare.BuildingBlocks.Infrastructure.Persistence;
+using EduCare.Modules.Platform.Domain;
 using Microsoft.EntityFrameworkCore;
 
-namespace EduCore.Modules.Platform.Persistence;
+namespace EduCare.Modules.Platform.Persistence;
 
 public sealed class PlatformDbContext(
     DbContextOptions<PlatformDbContext> options,
     IClock clock,
-    ICurrentActor currentActor) : EduCoreDbContextBase(options, clock, currentActor)
+    ICurrentActor currentActor) : EduCareDbContextBase(options, clock, currentActor)
 {
     public DbSet<FeatureCatalogItem> FeatureCatalog => Set<FeatureCatalogItem>();
     public DbSet<SubscriptionPlan> SubscriptionPlans => Set<SubscriptionPlan>();
@@ -123,6 +123,11 @@ public sealed class PlatformDbContext(
             b.Property(x => x.SupportEmail).HasMaxLength(256);
             b.Property(x => x.SupportPhone).HasMaxLength(32);
             b.Property(x => x.DateFormat).HasMaxLength(32).IsRequired();
+            b.Property(x => x.GstNumber).HasMaxLength(32);
+            b.Property(x => x.PrimaryColorHex).HasMaxLength(16).IsRequired().HasDefaultValue("#0f172a");
+            b.Property(x => x.LogoObjectKey).HasMaxLength(512);
+            b.Property(x => x.AttendanceThresholdPercent).HasDefaultValue(75);
+            b.Property(x => x.LateFeeGraceDays).HasDefaultValue(5);
             b.HasOne(x => x.Tenant)
                 .WithOne(x => x.Settings)
                 .HasForeignKey<TenantSettings>(x => x.TenantId)
@@ -257,6 +262,7 @@ public sealed class PlatformDbContext(
             b.Property(x => x.Hostname).HasMaxLength(253).IsRequired();
             b.Property(x => x.VerificationTokenHash).HasMaxLength(128).IsRequired();
             b.Property(x => x.Status).HasMaxLength(32).IsRequired();
+            b.Property(x => x.VerificationError).HasMaxLength(300);
             b.HasIndex(x => x.Hostname).IsUnique();
             b.HasIndex(x => new { x.TenantId, x.IsPrimary });
             b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Cascade);
@@ -267,6 +273,7 @@ public sealed class PlatformDbContext(
             b.ToTable("institution_holidays");
             b.HasKey(x => x.Id);
             b.Property(x => x.Name).HasMaxLength(160).IsRequired();
+            b.Property(x => x.Category).HasMaxLength(32).IsRequired().HasDefaultValue("Public");
             b.Property(x => x.Description).HasMaxLength(500);
             b.HasIndex(x => new { x.TenantId, x.Date });
             b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Cascade);

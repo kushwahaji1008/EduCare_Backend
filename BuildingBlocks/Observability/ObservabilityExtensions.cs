@@ -1,5 +1,5 @@
 using System.Globalization;
-using EduCore.BuildingBlocks.Application.Security;
+using EduCare.BuildingBlocks.Application.Security;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -11,7 +11,7 @@ using Serilog.Core;
 using Serilog.Events;
 using Serilog.Formatting.Compact;
 
-namespace EduCore.BuildingBlocks.Infrastructure.Observability;
+namespace EduCare.BuildingBlocks.Infrastructure.Observability;
 
 /// <summary>
 /// Redacts passwords, OTPs, bearer tokens, secrets, CVVs, and PINs from structured logs (SEC-AUD-002).
@@ -33,10 +33,10 @@ public sealed class SensitiveDataRedactingEnricher : ILogEventEnricher
 
 public static class ObservabilityExtensions
 {
-    public static IHostBuilder UseEduCoreSerilog(this IHostBuilder hostBuilder) =>
+    public static IHostBuilder UseEduCareSerilog(this IHostBuilder hostBuilder) =>
         hostBuilder.UseSerilog((context, services, loggerConfig) =>
         {
-            string serviceName = context.Configuration["EDUCORE_SERVICE_NAME"] ?? "educore-api";
+            string serviceName = context.Configuration["EDUCARE_SERVICE_NAME"] ?? "educare-api";
 
             loggerConfig
                 .ReadFrom.Configuration(context.Configuration)
@@ -60,11 +60,11 @@ public static class ObservabilityExtensions
             }
         });
 
-    public static IServiceCollection AddEduCoreOpenTelemetry(
+    public static IServiceCollection AddEduCareOpenTelemetry(
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        string serviceName = configuration["EDUCORE_SERVICE_NAME"] ?? "educore-api";
+        string serviceName = configuration["EDUCARE_SERVICE_NAME"] ?? "educare-api";
         string? otlpEndpoint = configuration["Observability:OtlpEndpoint"];
 
         var otelBuilder = services.AddOpenTelemetry()

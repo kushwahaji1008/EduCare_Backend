@@ -1,12 +1,12 @@
-using EduCore.BuildingBlocks.Abstractions.MultiTenancy;
-using EduCore.BuildingBlocks.Infrastructure.Persistence;
-using EduCore.BuildingBlocks.Persistence.MultiTenancy;
-using EduCore.Modules.Crm.Persistence;
+using EduCare.BuildingBlocks.Abstractions.MultiTenancy;
+using EduCare.BuildingBlocks.Infrastructure.Persistence;
+using EduCare.BuildingBlocks.Persistence.MultiTenancy;
+using EduCare.Modules.Crm.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace EduCore.Modules.Crm;
+namespace EduCare.Modules.Crm;
 
 public static class CrmModule
 {
@@ -16,9 +16,10 @@ public static class CrmModule
             ?? throw new InvalidOperationException("Missing 'ConnectionStrings:Default'.");
 
         services.AddDbContext<CrmDbContext>((sp, options) =>
-            options.UseEduCoreTenantDatabase(sp, "__ef_migrations_crm"));
+            options.UseEduCareTenantDatabase(sp, "__ef_migrations_crm"));
 
-        services.AddScoped<EduCore.Modules.Crm.Services.AdmissionsAppService>();
+        services.AddScoped<EduCare.Modules.Crm.Services.AdmissionsAppService>();
+        services.AddScoped<EduCare.Modules.Crm.Services.AdmissionsAnalyticsAndImportService>();
         return services;
     }
 }

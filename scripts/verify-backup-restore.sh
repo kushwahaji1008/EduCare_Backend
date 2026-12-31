@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# EduCore Backup & Restore Verification Drill (SEC-OPS-003, NFR-REC-001/002, ACC-014)
+# EduCare Backup & Restore Verification Drill (SEC-OPS-003, NFR-REC-001/002, ACC-014)
 # Performs real pg_dump -> SHA-256 verification -> pg_restore into scratch DB
 # -> RLS verification (verify-rls.sql) -> double-entry journal balance check
 # -> reports measured RTO in seconds.
@@ -14,8 +14,8 @@ set -euo pipefail
 : "${PGPASSWORD:?PGPASSWORD is required}"
 : "${PGDATABASE:?PGDATABASE is required}"
 
-SCRATCH_DB="educore_restore_drill_$(date +%s)"
-DUMP_FILE="$(mktemp /tmp/educore_backup_XXXXXX.dump)"
+SCRATCH_DB="educare_restore_drill_$(date +%s)"
+DUMP_FILE="$(mktemp /tmp/educare_backup_XXXXXX.dump)"
 SUM_FILE="${DUMP_FILE}.sha256"
 
 cleanup() {

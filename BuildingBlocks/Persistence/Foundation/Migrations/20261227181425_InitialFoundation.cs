@@ -1,11 +1,11 @@
 ﻿using System;
-using EduCore.BuildingBlocks.Infrastructure.Persistence;
+using EduCare.BuildingBlocks.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
 #pragma warning disable CA1861
-namespace EduCore.Modules.System.Persistence.Migrations
+namespace EduCare.Modules.System.Persistence.Migrations
 {
     /// <inheritdoc />
     public partial class InitialFoundation : Migration

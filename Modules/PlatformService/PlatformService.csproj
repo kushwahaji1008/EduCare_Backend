@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
-    <RootNamespace>EduCore.Modules.Platform</RootNamespace>
+    <RootNamespace>EduCare.Modules.Platform</RootNamespace>
     <AssemblyName>PlatformService</AssemblyName>
     <OutputType>Exe</OutputType>
     <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>

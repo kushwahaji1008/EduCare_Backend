@@ -1,4 +1,4 @@
-namespace EduCore.Modules.Campus.Contracts;
+namespace EduCare.Modules.Campus.Contracts;
 
 public enum CopyStatus
 {

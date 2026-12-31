@@ -1,13 +1,13 @@
-using EduCore.BuildingBlocks.Application.Security;
-using EduCore.BuildingBlocks.Security;
-using EduCore.Modules.Identity.Models;
-using EduCore.Modules.Identity.Services;
+using EduCare.BuildingBlocks.Application.Security;
+using EduCare.BuildingBlocks.Security;
+using EduCare.Modules.Identity.Models;
+using EduCare.Modules.Identity.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Hosting;
 
-namespace EduCore.Modules.Identity.Controllers.V1;
+namespace EduCare.Modules.Identity.Controllers.V1;
 
 [ApiController]
 [Route("")]
@@ -23,7 +23,7 @@ public sealed class AuthController(
         HttpContext.Request.Cookies.TryGetValue(AuthCookieNames.MfaChallenge, out string? mfa) ? mfa : null,
         HttpContext.Request.Cookies.TryGetValue(AuthCookieNames.Refresh, out string? rt) ? rt : null);
 
-    private IResult ApplyCookies(EduCore.BuildingBlocks.Application.Results.ServiceOutcome outcome, AuthCookieMutations cookies)
+    private IResult ApplyCookies(EduCare.BuildingBlocks.Application.Results.ServiceOutcome outcome, AuthCookieMutations cookies)
     {
         if (cookies.ShouldClearAuth) { AuthCookieHelper.ClearAuthCookies(HttpContext, env); }
         if (cookies.ShouldClearMfaChallenge) { HttpContext.Response.Cookies.Delete(AuthCookieNames.MfaChallenge, new CookieOptions { Path = "/api/v1/auth/mfa" }); }
@@ -117,6 +117,7 @@ public sealed class AuthController(
 
 
     [HttpPost("/api/v1/auth/mfa/verify-login")]
+    [HttpPost("/api/v1/auth/mfa/verify")]
     [EnableRateLimiting("auth")]
 
     public async Task<IResult> VerifyMfaLoginAsync([FromBody] MfaVerifyLoginRequest request, CancellationToken cancellationToken)
@@ -175,6 +176,7 @@ public sealed class AuthController(
 
 
     [HttpPost("/api/v1/auth/switch-context")]
+    [HttpPost("/api/v1/auth/switch-tenant")]
 
     public async Task<IResult> SwitchContextAsync([FromBody] SwitchContextRequest request, CancellationToken cancellationToken)
 
@@ -305,6 +307,7 @@ public sealed class AuthController(
 
 
     [HttpPost("/api/v1/auth/mfa/totp/confirm")]
+    [HttpPost("/api/v1/auth/mfa/totp/enable")]
 
     public async Task<IResult> ConfirmTotpAsync([FromBody] ConfirmTotpRequest request, CancellationToken cancellationToken)
 
@@ -319,6 +322,7 @@ public sealed class AuthController(
 
 
     [HttpPost("/api/v1/auth/mfa/totp/disable")]
+    [HttpPost("/api/v1/auth/mfa/disable")]
 
     public async Task<IResult> DisableTotpAsync([FromBody] DisableTotpRequest request, CancellationToken cancellationToken)
 

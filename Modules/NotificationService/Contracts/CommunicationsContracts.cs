@@ -1,4 +1,4 @@
-namespace EduCore.Modules.Communications.Contracts;
+namespace EduCare.Modules.Communications.Contracts;
 
 public enum NotificationChannel
 {
@@ -14,14 +14,15 @@ public enum DeliveryStatus
     Queued = 1,
     Sent = 2,
     Failed = 3,
-    SkippedOptOut = 4
+    SkippedOptOut = 4,
+    Delivered = 5
 }
 
 public sealed record PushDispatchResult(string ProviderName, string ProviderMessageId, DateTimeOffset DispatchedAtUtc);
 
 /// <summary>
 /// Push provider contract (FCM / APNs). Email, SMS, and WhatsApp reuse the shared
-/// EduCore.BuildingBlocks.Application.Messaging contracts directly.
+/// EduCare.BuildingBlocks.Application.Messaging contracts directly.
 /// </summary>
 public interface IPushSender
 {

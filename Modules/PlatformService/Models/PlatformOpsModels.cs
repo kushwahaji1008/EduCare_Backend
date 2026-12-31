@@ -1,4 +1,4 @@
-namespace EduCore.Modules.Platform.Models;
+namespace EduCare.Modules.Platform.Models;
 
 // Support tickets & ticket-linked support-access grants
 public sealed record CreateSupportTicketRequest(

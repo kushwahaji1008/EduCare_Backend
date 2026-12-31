@@ -1,11 +1,11 @@
 ﻿#pragma warning disable CA1861
-using EduCore.BuildingBlocks.Infrastructure.Persistence;
+using EduCare.BuildingBlocks.Infrastructure.Persistence;
 using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace EduCore.BuildingBlocks.Persistence.Foundation.Migrations
+namespace EduCare.BuildingBlocks.Persistence.Foundation.Migrations
 {
     /// <inheritdoc />
     public partial class AddInboxAndDeadLetter : Migration

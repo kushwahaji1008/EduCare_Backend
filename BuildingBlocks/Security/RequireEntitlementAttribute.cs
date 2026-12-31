@@ -1,12 +1,12 @@
-using EduCore.BuildingBlocks.Abstractions.Entitlements;
-using EduCore.BuildingBlocks.Abstractions.Security;
+using EduCare.BuildingBlocks.Abstractions.Entitlements;
+using EduCare.BuildingBlocks.Abstractions.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace EduCore.BuildingBlocks.Security;
+namespace EduCare.BuildingBlocks.Security;
 
 /// <summary>
 /// Marks an action inside an entitlement-gated controller as exempt from entitlement checks

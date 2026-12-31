@@ -1,12 +1,12 @@
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
-using EduCore.BuildingBlocks.Application.Messaging;
-using EduCore.BuildingBlocks.Domain.Abstractions;
-using EduCore.BuildingBlocks.Domain.Exceptions;
-using EduCore.Modules.Communications.Contracts;
+using EduCare.BuildingBlocks.Application.Messaging;
+using EduCare.BuildingBlocks.Domain.Abstractions;
+using EduCare.BuildingBlocks.Domain.Exceptions;
+using EduCare.Modules.Communications.Contracts;
 
-namespace EduCore.Modules.Communications.Adapters;
+namespace EduCare.Modules.Communications.Adapters;
 
 public sealed class SmsOptions
 {

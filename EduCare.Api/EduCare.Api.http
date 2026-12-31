@@ -1,0 +1,12 @@
+@EduCare_HostAddress = http://127.0.0.1:5000
+
+### System posture (live PostgreSQL RLS + Redis + Storage)
+GET {{EduCare_HostAddress}}/api/v1/system/info
+Accept: application/json
+
+### Liveness & Readiness
+GET {{EduCare_HostAddress}}/health/live
+GET {{EduCare_HostAddress}}/health/ready
+
+### Anonymous /auth/me (expects 401)
+GET {{EduCare_HostAddress}}/api/v1/auth/me

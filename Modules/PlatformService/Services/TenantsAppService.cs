@@ -1,42 +1,72 @@
 using Microsoft.AspNetCore.Http;
 
-using EduCore.BuildingBlocks.Abstractions.Ports;
+using EduCare.BuildingBlocks.Abstractions.Ports;
 
 using System.Text.Json;
 
-using EduCore.BuildingBlocks.Security;
+using EduCare.BuildingBlocks.Security;
 
-using EduCore.BuildingBlocks.Application.Messaging;
+using EduCare.BuildingBlocks.Application.Messaging;
 
-using EduCore.BuildingBlocks.Application.Security;
+using EduCare.BuildingBlocks.Application.Security;
 
-using EduCore.BuildingBlocks.Domain.Abstractions;
+using EduCare.BuildingBlocks.Domain.Abstractions;
 
 using System.Globalization;
-using EduCore.BuildingBlocks.Abstractions.Entitlements;
-using EduCore.BuildingBlocks.Abstractions.Security;
-using EduCore.Modules.Platform.Contracts;
+using EduCare.BuildingBlocks.Abstractions.Entitlements;
+using EduCare.BuildingBlocks.Abstractions.Security;
+using EduCare.Modules.Platform.Contracts;
 
-using EduCore.Modules.Platform.Domain;
+using EduCare.Modules.Platform.Domain;
 
-using EduCore.Modules.Platform.Persistence;
+using EduCare.Modules.Platform.Persistence;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
-using EduCore.BuildingBlocks.Application.Results;
+using EduCare.BuildingBlocks.Application.Caching;
+using EduCare.BuildingBlocks.Application.Results;
+using EduCare.Modules.Platform.Models;
+using Microsoft.Extensions.DependencyInjection;
 
-using EduCore.Modules.Platform.Models;
+namespace EduCare.Modules.Platform.Services;
 
-
-
-namespace EduCore.Modules.Platform.Services;
-
-
-
-public sealed class TenantsAppService(IAuthorizationPolicyContext authz, PlatformDbContext db, IEntitlementResolver entitlementResolver, IAuditEventRecorder audit, IClock clock, ITokenGenerator tokenGenerator, IEmailSender emailSender, SmtpOptions smtpOptions)
-
+public sealed class TenantsAppService(
+    IAuthorizationPolicyContext authz,
+    PlatformDbContext db,
+    IEntitlementResolver entitlementResolver,
+    IAuditEventRecorder audit,
+    IClock clock,
+    ITokenGenerator tokenGenerator,
+    IEmailSender emailSender,
+    SmtpOptions smtpOptions,
+    IServiceProvider serviceProvider)
 {
+    private static readonly TimeSpan SettingsCacheTtl = TimeSpan.FromMinutes(30);
+    private static string SettingsCacheKey(Guid tenantId) => $"tenant:{tenantId:D}:settings";
+
+    private sealed record TenantSettingsCacheDto(
+        Guid Id,
+        string Slug,
+        string Name,
+        string InstitutionType,
+        string Status,
+        string ContactEmail,
+        DateTimeOffset? EmailVerifiedAtUtc,
+        string DefaultTimezone,
+        string DefaultCurrency,
+        string Locale,
+        string BrandingDisplayName,
+        string? SupportEmail,
+        string? SupportPhone,
+        int WorkingDaysMask,
+        int AcademicYearStartMonth,
+        string DateFormat,
+        string? GstNumber,
+        string PrimaryColorHex,
+        string? LogoObjectKey,
+        int AttendanceThresholdPercent,
+        int LateFeeGraceDays);
 
 
     private static (AuthenticatedSessionSnapshot? Session, ServiceOutcome? Error) CheckAuthenticated(IAuthorizationPolicyContext ctx, bool allowDuringMfaSetup = false)
@@ -66,6 +96,16 @@ public sealed class TenantsAppService(IAuthorizationPolicyContext authz, Platfor
         if (authErr is not null || session is null) { return authErr!; }
 
         Guid tenantId = session.ActiveTenantId!.Value;
+        var cache = serviceProvider.GetService<IDistributedCacheService>();
+        if (cache is not null)
+        {
+            var cached = await cache.GetAsync<TenantSettingsCacheDto>(SettingsCacheKey(tenantId), cancellationToken);
+            if (cached is not null)
+            {
+                return ServiceOutcome.Ok(cached);
+            }
+        }
+
         await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
         var tenant = await db.Tenants.AsNoTracking().Include(t => t.Settings)
             .FirstOrDefaultAsync(t => t.Id == tenantId, cancellationToken);
@@ -74,25 +114,35 @@ public sealed class TenantsAppService(IAuthorizationPolicyContext authz, Platfor
             return ServiceOutcome.Fail( 404, "TENANT_NOT_FOUND", "Not found", "Institution not found.");
         }
 
-        return ServiceOutcome.Ok(new
+        var dto = new TenantSettingsCacheDto(
+            tenant.Id,
+            tenant.Slug,
+            tenant.Name,
+            tenant.InstitutionType.ToString(),
+            tenant.Status.ToString(),
+            tenant.ContactEmail,
+            tenant.EmailVerifiedAtUtc,
+            tenant.DefaultTimezone,
+            tenant.DefaultCurrency,
+            tenant.Locale,
+            tenant.Settings?.BrandingDisplayName ?? tenant.Name,
+            tenant.Settings?.SupportEmail,
+            tenant.Settings?.SupportPhone,
+            tenant.Settings?.WorkingDaysMask ?? 63,
+            tenant.Settings?.AcademicYearStartMonth ?? 4,
+            tenant.Settings?.DateFormat ?? "dd MMM yyyy",
+            tenant.Settings?.GstNumber,
+            tenant.Settings?.PrimaryColorHex ?? "#0f172a",
+            tenant.Settings?.LogoObjectKey,
+            tenant.Settings?.AttendanceThresholdPercent ?? 75,
+            tenant.Settings?.LateFeeGraceDays ?? 5);
+
+        if (cache is not null)
         {
-            id = tenant.Id,
-            slug = tenant.Slug,
-            name = tenant.Name,
-            institutionType = tenant.InstitutionType.ToString(),
-            status = tenant.Status.ToString(),
-            contactEmail = tenant.ContactEmail,
-            emailVerifiedAtUtc = tenant.EmailVerifiedAtUtc,
-            defaultTimezone = tenant.DefaultTimezone,
-            defaultCurrency = tenant.DefaultCurrency,
-            locale = tenant.Locale,
-            brandingDisplayName = tenant.Settings?.BrandingDisplayName ?? tenant.Name,
-            supportEmail = tenant.Settings?.SupportEmail,
-            supportPhone = tenant.Settings?.SupportPhone,
-            workingDaysMask = tenant.Settings?.WorkingDaysMask ?? 63,
-            academicYearStartMonth = tenant.Settings?.AcademicYearStartMonth ?? 4,
-            dateFormat = tenant.Settings?.DateFormat ?? "dd MMM yyyy"
-        });
+            await cache.SetAsync(SettingsCacheKey(tenantId), dto, SettingsCacheTtl, cancellationToken);
+        }
+
+        return ServiceOutcome.Ok(dto);
     }
 
 
@@ -113,6 +163,21 @@ public sealed class TenantsAppService(IAuthorizationPolicyContext authz, Platfor
             return ServiceOutcome.Fail( 400, "INVALID_TIMEZONE", "Invalid timezone", "Provide a valid IANA/system timezone identifier.");
         }
 
+        if (!PlatformLifecycleRules.IsValidHexColor(request.PrimaryColorHex))
+        {
+            return ServiceOutcome.Fail(400, "INVALID_COLOR", "Invalid branding color", "Primary color must be a 6-digit hex code (e.g. #0f172a).");
+        }
+
+        if (request.AttendanceThresholdPercent.HasValue && request.AttendanceThresholdPercent.Value is < 1 or > 100)
+        {
+            return ServiceOutcome.Fail(400, "INVALID_ATTENDANCE_THRESHOLD", "Invalid threshold", "Attendance threshold must be between 1 and 100%.");
+        }
+
+        if (request.LateFeeGraceDays.HasValue && request.LateFeeGraceDays.Value is < 0 or > 90)
+        {
+            return ServiceOutcome.Fail(400, "INVALID_GRACE_DAYS", "Invalid grace days", "Late-fee grace days must be between 0 and 90.");
+        }
+
         Guid tenantId = session.ActiveTenantId!.Value;
         DateTimeOffset now = clock.UtcNow;
 
@@ -129,10 +194,21 @@ public sealed class TenantsAppService(IAuthorizationPolicyContext authz, Platfor
         tenant.Settings.WorkingDaysMask = request.WorkingDaysMask;
         tenant.Settings.AcademicYearStartMonth = Math.Clamp(request.AcademicYearStartMonth, 1, 12);
         tenant.Settings.DateFormat = string.IsNullOrWhiteSpace(request.DateFormat) ? "dd MMM yyyy" : request.DateFormat.Trim();
+        if (request.GstNumber is not null) { tenant.Settings.GstNumber = string.IsNullOrWhiteSpace(request.GstNumber) ? null : request.GstNumber.Trim().ToUpperInvariant(); }
+        if (!string.IsNullOrWhiteSpace(request.PrimaryColorHex)) { tenant.Settings.PrimaryColorHex = request.PrimaryColorHex.Trim().ToLowerInvariant(); }
+        if (request.LogoObjectKey is not null) { tenant.Settings.LogoObjectKey = string.IsNullOrWhiteSpace(request.LogoObjectKey) ? null : request.LogoObjectKey.Trim(); }
+        if (request.AttendanceThresholdPercent.HasValue) { tenant.Settings.AttendanceThresholdPercent = request.AttendanceThresholdPercent.Value; }
+        if (request.LateFeeGraceDays.HasValue) { tenant.Settings.LateFeeGraceDays = request.LateFeeGraceDays.Value; }
         tenant.Settings.UpdatedAtUtc = now;
 
         await db.SaveChangesAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
+
+        var cache = serviceProvider.GetService<IDistributedCacheService>();
+        if (cache is not null)
+        {
+            await cache.RemoveAsync(SettingsCacheKey(tenantId), cancellationToken);
+        }
 
         await audit.RecordAsync(tenantId, session.ActiveBranchId, session.UserId, "user",
             "tenant.settings_updated", "tenant", tenantId.ToString("D"), "succeeded", null, correlationId, null, cancellationToken: cancellationToken);
@@ -436,7 +512,7 @@ public sealed class TenantsAppService(IAuthorizationPolicyContext authz, Platfor
         {
             await emailSender.SendAsync(new EmailMessage(
                 invite.Email,
-                "You've been invited to EduCore",
+                "You've been invited to EduCare",
                 $"<p>Use this invitation token within 7 days:</p><p><code>{rawToken}</code></p>",
                 $"Invitation token: {rawToken}",
                 tenantId,
@@ -555,12 +631,100 @@ public sealed class TenantsAppService(IAuthorizationPolicyContext authz, Platfor
 
 
 
+    public async Task<ServiceOutcome> ListExportsAsync(CancellationToken cancellationToken)
+    {
+        var (session, authErr) = CheckPermission(authz, PermissionCodes.OffboardingManage, requireTenantScope: true, requirePlatformScope: false);
+        if (authErr is not null || session is null) { return authErr!; }
+
+        Guid tenantId = session.ActiveTenantId!.Value;
+        await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
+        var jobs = await db.DataExportJobs.AsNoTracking()
+            .Where(j => j.TenantId == tenantId)
+            .OrderByDescending(j => j.RequestedAtUtc)
+            .Take(50)
+            .ToListAsync(cancellationToken);
+
+        return ServiceOutcome.Ok(jobs);
+    }
+
+    public async Task<ServiceOutcome> GetOffboardingStatusAsync(CancellationToken cancellationToken)
+    {
+        var (session, authErr) = CheckPermission(authz, PermissionCodes.OffboardingManage, requireTenantScope: true, requirePlatformScope: false);
+        if (authErr is not null || session is null) { return authErr!; }
+
+        Guid tenantId = session.ActiveTenantId!.Value;
+        await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
+        var requests = await db.TenantOffboardingRequests.AsNoTracking()
+            .Where(o => o.TenantId == tenantId)
+            .OrderByDescending(o => o.RequestedAtUtc)
+            .Take(10)
+            .ToListAsync(cancellationToken);
+
+        return ServiceOutcome.Ok(requests);
+    }
+
+    public async Task<ServiceOutcome> CancelSubscriptionAsync(CancelSubscriptionRequest request, string correlationId, CancellationToken cancellationToken)
+    {
+        var (session, authErr) = CheckPermission(authz, PermissionCodes.SubscriptionManage, requireTenantScope: true, requirePlatformScope: false);
+        if (authErr is not null || session is null) { return authErr!; }
+
+        Guid tenantId = session.ActiveTenantId!.Value;
+        DateTimeOffset now = clock.UtcNow;
+
+        await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
+        var sub = await db.TenantSubscriptions
+            .Include(s => s.Plan)
+            .Where(s => s.TenantId == tenantId)
+            .OrderByDescending(s => s.StartedAtUtc)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (sub is null)
+        {
+            return ServiceOutcome.Fail(404, "SUBSCRIPTION_NOT_FOUND", "Subscription missing", "No active subscription found for this institution.");
+        }
+
+        if (sub.Status == SubscriptionStatus.Cancelled)
+        {
+            return ServiceOutcome.Fail(409, "ALREADY_CANCELLED", "Already cancelled", "Subscription is already cancelled.");
+        }
+
+        sub.AutoRenew = false;
+        sub.CancelledAtUtc = now;
+        sub.CancelReason = string.IsNullOrWhiteSpace(request.Reason) ? "Cancelled by Tenant Owner" : request.Reason.Trim();
+        sub.Status = SubscriptionStatus.Cancelled;
+        sub.UpdatedAtUtc = now;
+
+        await db.SaveChangesAsync(cancellationToken);
+        await tx.CommitAsync(cancellationToken);
+        await entitlementResolver.InvalidateTenantAsync(tenantId, cancellationToken);
+
+        await audit.RecordAsync(tenantId, null, session.UserId, "user",
+            "tenant.subscription_cancelled", "tenant_subscription", sub.Id.ToString("D"),
+            "succeeded", sub.CancelReason, correlationId, null,
+            JsonSerializer.Serialize(new { planCode = sub.Plan?.Code, sub.CurrentPeriodEndUtc }),
+            cancellationToken: cancellationToken);
+
+        return ServiceOutcome.Ok(new
+        {
+            subscriptionId = sub.Id,
+            status = sub.Status.ToString(),
+            cancelledAtUtc = sub.CancelledAtUtc,
+            accessUntilUtc = sub.CurrentPeriodEndUtc,
+            reason = sub.CancelReason
+        });
+    }
+
     public async Task<ServiceOutcome> RequestExportAsync(string correlationId, CancellationToken cancellationToken)
 
     {
         var (session, authErr) = CheckPermission(authz, PermissionCodes.OffboardingManage, requireTenantScope: true, requirePlatformScope: false);
 
         if (authErr is not null || session is null) { return authErr!; }
+
+        if (!authz.HasRecentStepUp(TimeSpan.FromMinutes(10)))
+        {
+            return ServiceOutcome.Fail(403, "STEP_UP_REQUIRED", "Step-up required",
+                "Verify your identity via /api/v1/auth/step-up before requesting a governed tenant export.");
+        }
 
         Guid tenantId = session.ActiveTenantId!.Value;
         var job = new DataExportJob
@@ -603,6 +767,17 @@ public sealed class TenantsAppService(IAuthorizationPolicyContext authz, Platfor
         }
 
         Guid tenantId = session.ActiveTenantId!.Value;
+        await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
+
+        if (request.ConfirmInstitutionName is not null)
+        {
+            var tenant = await db.Tenants.AsNoTracking().FirstOrDefaultAsync(t => t.Id == tenantId, cancellationToken);
+            if (tenant is null || !string.Equals(tenant.Name.Trim(), request.ConfirmInstitutionName.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                return ServiceOutcome.Fail(400, "CONFIRMATION_MISMATCH", "Confirmation mismatch", "Type the exact institution name to confirm offboarding.");
+            }
+        }
+
         var offboarding = new TenantOffboardingRequest
         {
             TenantId = tenantId,
@@ -613,7 +788,6 @@ public sealed class TenantsAppService(IAuthorizationPolicyContext authz, Platfor
             ScheduledDeletionAfterUtc = clock.UtcNow.AddDays(30)
         };
 
-        await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
         db.TenantOffboardingRequests.Add(offboarding);
         await db.SaveChangesAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);

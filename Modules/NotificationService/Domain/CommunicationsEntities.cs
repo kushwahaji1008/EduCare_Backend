@@ -1,20 +1,26 @@
 using System.Net;
 using System.Text.RegularExpressions;
-using EduCore.BuildingBlocks.Domain.Exceptions;
-using EduCore.Modules.Communications.Contracts;
+using EduCare.BuildingBlocks.Domain.Exceptions;
+using EduCare.Modules.Communications.Contracts;
 
-namespace EduCore.Modules.Communications.Domain;
+namespace EduCare.Modules.Communications.Domain;
 
 public sealed class NotificationTemplate
 {
     public Guid Id { get; init; } = Guid.CreateVersion7();
     public Guid TenantId { get; set; }
     public string Code { get; set; } = string.Empty;
+    public string EventKey { get; set; } = string.Empty;
     public NotificationChannel Channel { get; set; } = NotificationChannel.Email;
     public string Locale { get; set; } = "en";
     public string? SubjectTemplate { get; set; }
     public string BodyTemplate { get; set; } = string.Empty;
+    public string? ProviderTemplateId { get; set; }
+    public int Version { get; set; } = 1;
     public bool IsActive { get; set; } = true;
+    public Guid? CreatedByUserId { get; set; }
+    public DateTimeOffset CreatedAtUtc { get; set; }
+    public DateTimeOffset? UpdatedAtUtc { get; set; }
 }
 
 public sealed class Notice
@@ -40,28 +46,38 @@ public sealed class InAppNotification
     public string Category { get; set; } = "General";
     public string Title { get; set; } = string.Empty;
     public string Body { get; set; } = string.Empty;
+    public string? ActionUrl { get; set; }
+    public string Priority { get; set; } = "Normal";
     public bool IsRead { get; set; }
     public DateTimeOffset? ReadAtUtc { get; set; }
     public DateTimeOffset CreatedAtUtc { get; set; }
+    public DateTimeOffset? UpdatedAtUtc { get; set; }
+    public Guid? CreatedByUserId { get; set; }
 }
 
 public sealed class NotificationDelivery
 {
     public Guid Id { get; init; } = Guid.CreateVersion7();
     public Guid TenantId { get; set; }
+    public Guid? NotificationId { get; set; }
+    public Guid? AnnouncementId { get; set; }
     public Guid? RecipientUserId { get; set; }
     public NotificationChannel Channel { get; set; }
     public string Category { get; set; } = "General";
     public string RecipientAddress { get; set; } = string.Empty;
+    public string DestinationMasked { get; set; } = string.Empty;
     public string? TemplateCode { get; set; }
     public string Locale { get; set; } = "en";
     public DeliveryStatus Status { get; set; } = DeliveryStatus.Queued;
     public string? ProviderName { get; set; }
     public string? ProviderReference { get; set; }
     public int RetryCount { get; set; }
+    public short AttemptCount { get; set; } = 1;
     public string? LastError { get; set; }
     public DateTimeOffset CreatedAtUtc { get; set; }
+    public DateTimeOffset? UpdatedAtUtc { get; set; }
     public DateTimeOffset? SentAtUtc { get; set; }
+    public DateTimeOffset? DeliveredAtUtc { get; set; }
 }
 
 public sealed class NotificationPreference

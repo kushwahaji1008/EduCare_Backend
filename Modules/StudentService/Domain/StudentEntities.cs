@@ -1,7 +1,7 @@
 using System.Text.Json.Serialization;
-using EduCore.Modules.Students.Contracts;
+using EduCare.Modules.Students.Contracts;
 
-namespace EduCore.Modules.Students.Domain;
+namespace EduCare.Modules.Students.Domain;
 
 public sealed class Student
 {
@@ -15,6 +15,8 @@ public sealed class Student
     public string LastName { get; set; } = string.Empty;
     public string? Email { get; set; }
     public string? Phone { get; set; }
+    public string? PhotoObjectKey { get; set; }
+    public string? RollNumber { get; set; }
     public StudentStatus Status { get; set; } = StudentStatus.Active;
     public DateTimeOffset EnrolledAtUtc { get; set; }
     public DateTimeOffset CreatedAtUtc { get; set; }
@@ -131,9 +133,57 @@ public sealed class StudentNote
     public bool IsConfidential { get; set; }
     public Guid CreatedByUserId { get; set; }
     public DateTimeOffset CreatedAtUtc { get; set; }
+    public DateTimeOffset? UpdatedAtUtc { get; set; }
 
     [JsonIgnore]
     public Student? Student { get; set; }
+}
+
+public sealed class StudentLifecycleHistory
+{
+    public Guid Id { get; init; } = Guid.CreateVersion7();
+    public Guid TenantId { get; set; }
+    public Guid StudentId { get; set; }
+    public string PreviousStatus { get; set; } = string.Empty;
+    public string NewStatus { get; set; } = string.Empty;
+    public string Reason { get; set; } = string.Empty;
+    public DateTimeOffset EffectiveAtUtc { get; set; }
+    public Guid PerformedByUserId { get; set; }
+    public string CorrelationId { get; set; } = string.Empty;
+    public DateTimeOffset CreatedAtUtc { get; set; }
+
+    [JsonIgnore]
+    public Student? Student { get; set; }
+}
+
+public sealed class StudentImportJob
+{
+    public Guid Id { get; init; } = Guid.CreateVersion7();
+    public Guid TenantId { get; set; }
+    public Guid BranchId { get; set; }
+    public string FileName { get; set; } = string.Empty;
+    public string Status { get; set; } = "validation_completed"; // validation_completed, importing, completed, partially_completed, failed, cancelled
+    public int TotalRows { get; set; }
+    public int ValidRows { get; set; }
+    public int InvalidRows { get; set; }
+    public int ImportedRows { get; set; }
+    public int FailedRows { get; set; }
+    public string? StagedRowsJson { get; set; }
+    public Guid CreatedByUserId { get; set; }
+    public DateTimeOffset CreatedAtUtc { get; set; }
+    public DateTimeOffset? CompletedAtUtc { get; set; }
+}
+
+public sealed class StudentImportError
+{
+    public Guid Id { get; init; } = Guid.CreateVersion7();
+    public Guid TenantId { get; set; }
+    public Guid ImportJobId { get; set; }
+    public int RowNumber { get; set; }
+    public string ColumnName { get; set; } = string.Empty;
+    public string ErrorCode { get; set; } = string.Empty;
+    public string ErrorMessage { get; set; } = string.Empty;
+    public DateTimeOffset CreatedAtUtc { get; set; }
 }
 
 public sealed class StudentDocument

@@ -1,20 +1,21 @@
 using System.Net;
 using System.Text.Json;
-using EduCore.BuildingBlocks.Abstractions.Ports;
-using EduCore.BuildingBlocks.Abstractions.Security;
-using EduCore.BuildingBlocks.Application.Messaging;
-using EduCore.BuildingBlocks.Application.Results;
-using EduCore.BuildingBlocks.Application.Security;
-using EduCore.BuildingBlocks.Domain.Abstractions;
-using EduCore.BuildingBlocks.Security;
-using EduCore.Modules.Identity.Domain;
-using EduCore.Modules.Identity.Models;
-using EduCore.Modules.Identity.Persistence;
-using EduCore.Modules.System.Persistence;
+using EduCare.BuildingBlocks.Abstractions.Ports;
+using EduCare.BuildingBlocks.Abstractions.Security;
+using EduCare.BuildingBlocks.Application.Messaging;
+using EduCare.BuildingBlocks.Application.Results;
+using EduCare.BuildingBlocks.Application.Security;
+using EduCare.BuildingBlocks.Domain.Abstractions;
+using EduCare.BuildingBlocks.Security;
+using EduCare.Modules.Identity.Domain;
+using EduCare.Modules.Identity.Models;
+using EduCare.Modules.Identity.Persistence;
+using EduCare.Modules.System.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
-namespace EduCore.Modules.Identity.Services;
+namespace EduCare.Modules.Identity.Services;
 
 public sealed class IamAppService(
     IAuthorizationPolicyContext authz,
@@ -27,7 +28,8 @@ public sealed class IamAppService(
     SmtpOptions smtpOptions,
     IConfiguration configuration,
     IAuditEventRecorder audit,
-    IClock clock)
+    IClock clock,
+    IServiceProvider serviceProvider)
 {
     private static (AuthenticatedSessionSnapshot? Session, ServiceOutcome? Error) CheckAuthenticated(IAuthorizationPolicyContext ctx, bool allowDuringMfaSetup = false)
     {
@@ -190,7 +192,7 @@ public sealed class IamAppService(
             tenantName = summary.Name;
         }
 
-        string loginUrl = (configuration["EDUCORE_PUBLIC_WEB_URL"] ?? "http://127.0.0.1:8080").TrimEnd('/');
+        string loginUrl = (configuration["EDUCARE_PUBLIC_WEB_URL"] ?? "http://127.0.0.1:8080").TrimEnd('/');
         DateTimeOffset now = clock.UtcNow;
         bool isExistingAccount = existingUser is not null;
         string? temporaryPassword = null;
@@ -303,8 +305,8 @@ public sealed class IamAppService(
         {
             await emailSender.SendAsync(new EmailMessage(
                 user.Email,
-                $"You were added to {tenantName} on EduCore",
-                $"<p>Hello {safeName},</p><p>Your existing EduCore account has been granted the <strong>{safeRole}</strong> role at <strong>{safeTenant}</strong>.</p><p>Sign in at <a href=\"{safeUrl}\">{safeUrl}</a> using your email (<code>{safeEmail}</code>) and existing password.</p>",
+                $"You were added to {tenantName} on EduCare",
+                $"<p>Hello {safeName},</p><p>Your existing EduCare account has been granted the <strong>{safeRole}</strong> role at <strong>{safeTenant}</strong>.</p><p>Sign in at <a href=\"{safeUrl}\">{safeUrl}</a> using your email (<code>{safeEmail}</code>) and existing password.</p>",
                 $"Hello {user.FullName},\nYou were granted the {role.Name} role at {tenantName}.\nSign in at {loginUrl} with your email ({user.Email}) and existing password.",
                 tenantId,
                 correlationId), cancellationToken);
@@ -314,7 +316,7 @@ public sealed class IamAppService(
             string safePassword = WebUtility.HtmlEncode(temporaryPassword!);
             await emailSender.SendAsync(new EmailMessage(
                 user.Email,
-                $"Your EduCore account for {tenantName}",
+                $"Your EduCare account for {tenantName}",
                 $"<p>Hello {safeName},</p><p>An account has been created for you at <strong>{safeTenant}</strong> with role <strong>{safeRole}</strong>.</p><p><strong>Login URL:</strong> <a href=\"{safeUrl}\">{safeUrl}</a><br/><strong>Username (Email):</strong> <code>{safeEmail}</code><br/><strong>Temporary Password:</strong> <code>{safePassword}</code></p><p>You will be required to change this temporary password immediately upon your first sign-in (minimum 8 characters with uppercase, lowercase, a digit, and a special character).</p>",
                 $"Hello {user.FullName},\nAn account has been created for you at {tenantName} ({role.Name}).\nLogin URL: {loginUrl}\nUsername (Email): {user.Email}\nTemporary Password: {temporaryPassword}\nYou must change this password immediately on first sign-in (minimum 8 characters with uppercase, lowercase, digit, and special character).",
                 tenantId,
@@ -365,6 +367,22 @@ public sealed class IamAppService(
                 && !RoleCodes.AllPlatformRoles.Contains(r.Code))
             .ToListAsync(cancellationToken);
 
+        // Transactional last-owner protection: never strip TenantOwner from the sole active owner.
+        var ownerRole = await db.Roles.AsNoTracking().FirstOrDefaultAsync(r => r.TenantId == null && r.Code == RoleCodes.TenantOwner, cancellationToken);
+        if (ownerRole is not null
+            && membership.Roles.Any(ur => ur.RoleId == ownerRole.Id)
+            && !allowedRoles.Any(r => r.Id == ownerRole.Id))
+        {
+            int activeOwnerCount = await db.UserRoles.CountAsync(
+                ur => ur.TenantId == tenantId && ur.RoleId == ownerRole.Id && ur.Membership!.IsActive,
+                cancellationToken);
+            if (activeOwnerCount <= 1)
+            {
+                return ServiceOutcome.Fail(409, "LAST_TENANT_OWNER", "Operation rejected",
+                    "Cannot remove the TenantOwner role from the last active owner of this institution.");
+            }
+        }
+
         db.UserRoles.RemoveRange(membership.Roles);
         DateTimeOffset now = clock.UtcNow;
         foreach (var role in allowedRoles)
@@ -400,6 +418,12 @@ public sealed class IamAppService(
 
         await db.SaveChangesAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
+
+        var sessionAuth = serviceProvider.GetService<SessionAuthService>();
+        if (sessionAuth is not null)
+        {
+            await sessionAuth.InvalidateUserPermissionsAsync(membership.UserId, tenantId, cancellationToken);
+        }
 
         await audit.RecordAsync(tenantId, null, session.UserId, "user",
             "iam.member_roles_updated", "membership", membershipId.ToString("D"), "succeeded",
@@ -482,6 +506,22 @@ public sealed class IamAppService(
                 "You cannot deactivate your own active membership.");
         }
 
+        if (!isActive)
+        {
+            var ownerRole = await db.Roles.AsNoTracking().FirstOrDefaultAsync(r => r.TenantId == null && r.Code == RoleCodes.TenantOwner, cancellationToken);
+            if (ownerRole is not null && await db.UserRoles.AnyAsync(ur => ur.TenantId == tenantId && ur.MembershipId == membership.Id && ur.RoleId == ownerRole.Id, cancellationToken))
+            {
+                int activeOwnerCount = await db.UserRoles.CountAsync(
+                    ur => ur.TenantId == tenantId && ur.RoleId == ownerRole.Id && ur.Membership!.IsActive,
+                    cancellationToken);
+                if (activeOwnerCount <= 1)
+                {
+                    return ServiceOutcome.Fail(409, "LAST_TENANT_OWNER", "Operation rejected",
+                        "Cannot deactivate the last active TenantOwner of this institution.");
+                }
+            }
+        }
+
         membership.IsActive = isActive;
         membership.UpdatedAtUtc = clock.UtcNow;
 
@@ -499,6 +539,12 @@ public sealed class IamAppService(
 
         await db.SaveChangesAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
+
+        var sessionAuth = serviceProvider.GetService<SessionAuthService>();
+        if (sessionAuth is not null)
+        {
+            await sessionAuth.InvalidateUserPermissionsAsync(membership.UserId, tenantId, cancellationToken);
+        }
 
         await audit.RecordAsync(tenantId, null, session.UserId, "user",
             isActive ? "iam.member_activated" : "iam.member_deactivated",
@@ -656,6 +702,12 @@ public sealed class IamAppService(
         await db.SaveChangesAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
 
+        var sessionAuth = serviceProvider.GetService<SessionAuthService>();
+        if (sessionAuth is not null)
+        {
+            await sessionAuth.InvalidateUserPermissionsAsync(membership.UserId, tenantId, cancellationToken);
+        }
+
         await audit.RecordAsync(tenantId, null, session.UserId, "user",
             "iam.member_permissions_overridden", "membership", membershipId.ToString("D"),
             "succeeded", "step_up_verified", correlationId, null,
@@ -686,6 +738,11 @@ public sealed class IamAppService(
             .Where(o => o.TenantId == tenantId)
             .ToListAsync(cancellationToken);
         var overridesByRole = overrides.GroupBy(o => o.RoleId).ToDictionary(g => g.Key, g => g.ToList());
+        var memberCounts = await db.UserRoles.AsNoTracking()
+            .Where(ur => ur.TenantId == tenantId)
+            .GroupBy(ur => ur.RoleId)
+            .Select(g => new { RoleId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.RoleId, x => x.Count, cancellationToken);
 
         var result = roles.Select(r =>
         {
@@ -712,6 +769,7 @@ public sealed class IamAppService(
                 isSystem = r.IsSystem,
                 isPrivileged = r.IsPrivileged,
                 isCustomized = roleOvs.Count > 0,
+                memberCount = memberCounts.GetValueOrDefault(r.Id, 0),
                 defaultPermissions = basePerms.OrderBy(c => c).ToList(),
                 overrides = roleOvs.Where(o => o.Permission is not null).Select(o => new { permissionCode = o.Permission!.Code, o.Effect }).ToList(),
                 permissions = effective.OrderBy(c => c).ToList()
@@ -734,6 +792,29 @@ public sealed class IamAppService(
         return ServiceOutcome.Ok(items);
     }
 
+    public async Task<ServiceOutcome> ListPermissionsGroupedAsync(CancellationToken cancellationToken)
+    {
+        var (_, authErr) = CheckPermission(authz, PermissionCodes.RolesRead);
+        if (authErr is not null) { return authErr; }
+
+        var items = await db.Permissions.AsNoTracking()
+            .Where(p => !p.Module.Equals("platform", StringComparison.Ordinal))
+            .OrderBy(p => p.Module).ThenBy(p => p.Code)
+            .ToListAsync(cancellationToken);
+
+        var grouped = items
+            .GroupBy(p => p.Module, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(g => new
+            {
+                module = g.Key,
+                permissions = g.Select(p => new { p.Id, p.Code, p.Description }).ToList()
+            })
+            .ToList();
+
+        return ServiceOutcome.Ok(grouped);
+    }
+
     public async Task<ServiceOutcome> CreateRoleAsync(CreateRoleRequest request, string correlationId, CancellationToken cancellationToken)
     {
         var (session, authErr) = CheckPermission(authz, PermissionCodes.RolesManage, requireTenantScope: true);
@@ -741,9 +822,10 @@ public sealed class IamAppService(
 
         Guid tenantId = session.ActiveTenantId!.Value;
         string code = (request.Code ?? string.Empty).Trim();
-        if (string.IsNullOrWhiteSpace(code) || code.Length < 3)
+        if (!IdentityDomainRules.IsValidCustomRoleCode(code))
         {
-            return ServiceOutcome.Fail(400, "INVALID_ROLE_CODE", "Invalid role code", "Role code must be at least 3 characters.");
+            return ServiceOutcome.Fail(400, "INVALID_ROLE_CODE", "Invalid role code",
+                "Custom role code must be 3-64 alphanumeric/underscore characters starting with a letter and cannot match any system role.");
         }
 
         await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
@@ -937,6 +1019,12 @@ public sealed class IamAppService(
         await db.SaveChangesAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
 
+        var sessionAuth = serviceProvider.GetService<SessionAuthService>();
+        if (sessionAuth is not null)
+        {
+            await sessionAuth.InvalidateTenantPermissionsAsync(tenantId, cancellationToken);
+        }
+
         await audit.RecordAsync(tenantId, null, session.UserId, "user",
             role.IsSystem ? "iam.system_role_overridden_for_tenant" : "iam.role_permissions_updated",
             "role", role.Id.ToString("D"), "succeeded", "step_up_verified", correlationId, null,
@@ -963,6 +1051,12 @@ public sealed class IamAppService(
         db.TenantRolePermissionOverrides.RemoveRange(overrides);
         await db.SaveChangesAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
+
+        var sessionAuth = serviceProvider.GetService<SessionAuthService>();
+        if (sessionAuth is not null)
+        {
+            await sessionAuth.InvalidateTenantPermissionsAsync(tenantId, cancellationToken);
+        }
 
         await audit.RecordAsync(tenantId, null, session.UserId, "user", "iam.role_overrides_reset", "role", roleId.ToString("D"), "succeeded", $"removed={overrides.Count}", correlationId, null, cancellationToken: cancellationToken);
         return ServiceOutcome.Ok(new { roleId, reset = true, removedOverrides = overrides.Count });
@@ -998,6 +1092,12 @@ public sealed class IamAppService(
                 "MFA cannot be disabled for privileged tenant roles (TenantOwner, TenantAdmin, Principal, BranchManager, Accountant, HrManager) per SEC-IAM-001.");
         }
 
+        var (cidrOk, normalizedCidrs, cidrErr) = IdentityDomainRules.ValidateCidrAllowlist(request.IpAllowlistCidrs);
+        if (!cidrOk)
+        {
+            return ServiceOutcome.Fail(400, "INVALID_IP_ALLOWLIST", "Invalid IP allowlist", cidrErr!);
+        }
+
         Guid tenantId = session.ActiveTenantId!.Value;
         await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
         var policy = await db.SecurityPolicies.FirstOrDefaultAsync(p => p.TenantId == tenantId, cancellationToken);
@@ -1014,15 +1114,30 @@ public sealed class IamAppService(
         policy.MaxFailedLoginAttempts = Math.Clamp(request.MaxFailedLoginAttempts, 3, 15);
         policy.LockoutDurationMinutes = Math.Clamp(request.LockoutDurationMinutes, 5, 120);
         policy.StepUpWindowMinutes = Math.Clamp(request.StepUpWindowMinutes, 2, 30);
+        policy.MinPasswordLength = Math.Clamp(request.MinPasswordLength, 8, 64);
+        policy.IpAllowlistCidrs = normalizedCidrs;
         policy.UpdatedAtUtc = clock.UtcNow;
 
         await db.SaveChangesAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
 
+        var sessionAuth = serviceProvider.GetService<SessionAuthService>();
+        if (sessionAuth is not null)
+        {
+            await sessionAuth.InvalidateTenantPermissionsAsync(tenantId, cancellationToken);
+        }
+
         await audit.RecordAsync(tenantId, null, session.UserId, "user",
             "iam.security_policy_updated", "security_policy", tenantId.ToString("D"),
             "succeeded", "step_up_verified", correlationId, null,
-            JsonSerializer.Serialize(new { policy.RequireMfaForPrivilegedRoles, policy.RequireMfaForAllUsers, policy.SessionIdleTimeoutMinutes }),
+            JsonSerializer.Serialize(new
+            {
+                policy.RequireMfaForPrivilegedRoles,
+                policy.RequireMfaForAllUsers,
+                policy.SessionIdleTimeoutMinutes,
+                policy.MinPasswordLength,
+                hasIpAllowlist = !string.IsNullOrEmpty(policy.IpAllowlistCidrs)
+            }),
             cancellationToken: cancellationToken);
 
         return ServiceOutcome.Ok(policy);
@@ -1038,7 +1153,7 @@ public sealed class IamAppService(
         var keys = await db.TenantApiKeys.AsNoTracking()
             .Where(k => k.TenantId == tenantId)
             .OrderByDescending(k => k.CreatedAtUtc)
-            .Select(k => new { k.Id, k.Name, k.KeyPrefix, scopes = k.ScopesCsv.Split(',', StringSplitOptions.RemoveEmptyEntries), k.ExpiresAtUtc, k.RevokedAtUtc, k.CreatedAtUtc })
+            .Select(k => new { k.Id, k.Name, k.KeyPrefix, scopes = k.ScopesCsv.Split(',', StringSplitOptions.RemoveEmptyEntries), k.ExpiresAtUtc, k.LastUsedAtUtc, k.RevokedAtUtc, k.CreatedAtUtc })
             .ToListAsync(cancellationToken);
         return ServiceOutcome.Ok(keys);
     }
@@ -1053,21 +1168,48 @@ public sealed class IamAppService(
             return ServiceOutcome.Fail(403, "STEP_UP_REQUIRED", "Step-up required", "Confirm your identity via /api/v1/auth/step-up before creating an API key.");
         }
 
-        if ((request.Scopes ?? []).Any(s => s.StartsWith("platform.", StringComparison.Ordinal)))
+        string name = (request.Name ?? string.Empty).Trim();
+        if (name.Length < 2 || name.Length > 120)
+        {
+            return ServiceOutcome.Fail(400, "INVALID_NAME", "Invalid API key name", "API key name must be between 2 and 120 characters.");
+        }
+
+        var requestedScopes = (request.Scopes ?? [])
+            .Where(s => !string.IsNullOrWhiteSpace(s))
+            .Select(s => s.Trim())
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        if (requestedScopes.Count == 0)
+        {
+            return ServiceOutcome.Fail(400, "SCOPES_REQUIRED", "Scopes required", "Select at least one permission scope for this API key.");
+        }
+
+        if (requestedScopes.Any(s => s.StartsWith("platform.", StringComparison.Ordinal)))
         {
             return ServiceOutcome.Fail(403, "PLATFORM_PERMISSION_FORBIDDEN", "Access denied", "API keys cannot hold platform.* scopes.");
         }
 
+        var validScopes = (await db.Permissions.AsNoTracking()
+            .Where(p => requestedScopes.Contains(p.Code) && p.Module != "platform")
+            .Select(p => p.Code)
+            .ToListAsync(cancellationToken))
+            .ToHashSet(StringComparer.Ordinal);
+        string? unknownScope = requestedScopes.FirstOrDefault(s => !validScopes.Contains(s));
+        if (unknownScope is not null)
+        {
+            return ServiceOutcome.Fail(400, "UNKNOWN_PERMISSION", "Invalid scope", $"Permission scope '{unknownScope}' does not exist in the catalog.");
+        }
+
         Guid tenantId = session.ActiveTenantId!.Value;
-        string rawKey = "ec_" + tokenGenerator.GenerateOpaqueToken(32);
-        string prefix = rawKey[..11];
+        string rawKey = "ec_live_" + tokenGenerator.GenerateOpaqueToken(32);
+        string prefix = rawKey[..16];
         var key = new TenantApiKey
         {
             TenantId = tenantId,
-            Name = request.Name.Trim(),
+            Name = name,
             KeyPrefix = prefix,
             KeyHash = tokenGenerator.HashTokenSha256(rawKey),
-            ScopesCsv = string.Join(',', (request.Scopes ?? []).Select(s => s.Trim()).Distinct(StringComparer.Ordinal)),
+            ScopesCsv = string.Join(',', requestedScopes),
             ExpiresAtUtc = request.ExpiresAtUtc,
             CreatedByUserId = session.UserId,
             CreatedAtUtc = clock.UtcNow

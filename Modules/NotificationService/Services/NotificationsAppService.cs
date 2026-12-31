@@ -1,40 +1,40 @@
-using EduCore.Modules.Notification.Contracts;
+using EduCare.Modules.Notification.Contracts;
 
 using Microsoft.AspNetCore.Http;
 
-using EduCore.BuildingBlocks.Abstractions.Ports;
+using EduCare.BuildingBlocks.Abstractions.Ports;
 
 using System.Text.Json;
 
-using EduCore.Api.Hubs;
+using EduCare.Api.Hubs;
 
-using EduCore.BuildingBlocks.Security;
+using EduCare.BuildingBlocks.Security;
 
-using EduCore.BuildingBlocks.Application.Messaging;
+using EduCare.BuildingBlocks.Application.Messaging;
 
-using EduCore.BuildingBlocks.Domain.Abstractions;
+using EduCare.BuildingBlocks.Domain.Abstractions;
 
-using EduCore.BuildingBlocks.Domain.Exceptions;
+using EduCare.BuildingBlocks.Domain.Exceptions;
 
-using EduCore.Modules.Communications.Contracts;
+using EduCare.Modules.Communications.Contracts;
 
-using EduCore.Modules.Communications.Domain;
+using EduCare.Modules.Communications.Domain;
 
-using EduCore.Modules.Communications.Persistence;
+using EduCare.Modules.Communications.Persistence;
 
-using EduCore.BuildingBlocks.Abstractions.Security;
+using EduCare.BuildingBlocks.Abstractions.Security;
 
 using Microsoft.AspNetCore.SignalR;
 
 using Microsoft.EntityFrameworkCore;
 
-using EduCore.BuildingBlocks.Application.Results;
+using EduCare.BuildingBlocks.Application.Results;
 
-using EduCore.Modules.Notification.Models;
+using EduCare.Modules.Notification.Models;
 
 
 
-namespace EduCore.Modules.Notification.Services;
+namespace EduCare.Modules.Notification.Services;
 
 
 

@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace EduCore.Modules.Identity.Domain;
+namespace EduCare.Modules.Identity.Domain;
 
 public sealed class User
 {
@@ -218,6 +218,7 @@ public sealed class TenantApiKey
     public string ScopesCsv { get; set; } = string.Empty;
     public DateTimeOffset? ExpiresAtUtc { get; set; }
     public DateTimeOffset? RevokedAtUtc { get; set; }
+    public DateTimeOffset? LastUsedAtUtc { get; set; }
     public Guid CreatedByUserId { get; set; }
     public DateTimeOffset CreatedAtUtc { get; set; }
 }
@@ -232,6 +233,8 @@ public sealed class SecurityPolicy
     public int MaxFailedLoginAttempts { get; set; } = 5;
     public int LockoutDurationMinutes { get; set; } = 15;
     public int StepUpWindowMinutes { get; set; } = 10;
+    public int MinPasswordLength { get; set; } = 8;
+    public string? IpAllowlistCidrs { get; set; }
     public DateTimeOffset UpdatedAtUtc { get; set; }
 }
 

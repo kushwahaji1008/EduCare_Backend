@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <RootNamespace>EduCore.BuildingBlocks.Persistence</RootNamespace>
+    <RootNamespace>EduCare.BuildingBlocks.Persistence</RootNamespace>
     <AssemblyName>BuildingBlocks.Persistence</AssemblyName>
   </PropertyGroup>
   <ItemGroup>

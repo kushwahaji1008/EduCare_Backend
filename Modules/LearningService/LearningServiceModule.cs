@@ -1,24 +1,24 @@
-using EduCore.BuildingBlocks.Abstractions.MultiTenancy;
-using EduCore.BuildingBlocks.Infrastructure.Persistence;
-using EduCore.BuildingBlocks.Persistence.MultiTenancy;
-using EduCore.Modules.Learning.Persistence;
-using Microsoft.EntityFrameworkCore;
+using EduCare.BuildingBlocks.Infrastructure.Persistence;
+using EduCare.BuildingBlocks.Persistence.MultiTenancy;
+using EduCare.Modules.Learning.Persistence;
+using EduCare.Modules.Learning.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace EduCore.Modules.Learning;
+namespace EduCare.Modules.Learning;
 
 public static class LearningServiceModule
 {
     public static IServiceCollection AddLearningService(this IServiceCollection services, IConfiguration configuration)
     {
-        string cs = configuration.GetConnectionString("Default")
+        _ = configuration.GetConnectionString("Default")
             ?? throw new InvalidOperationException("Missing 'ConnectionStrings:Default'.");
 
         services.AddDbContext<LearningDbContext>((sp, options) =>
-            options.UseEduCoreTenantDatabase(sp, "__ef_migrations_learning"));
+            options.UseEduCareTenantDatabase(sp, "__ef_migrations_learning"));
 
-        services.AddScoped<EduCore.Modules.Learning.Services.LearningAppService>();
+        services.AddScoped<LearningCacheHelper>();
+        services.AddScoped<LearningAppService>();
         return services;
     }
 }

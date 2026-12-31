@@ -1,14 +1,14 @@
-using EduCore.BuildingBlocks.Domain.Abstractions;
-using EduCore.BuildingBlocks.Infrastructure.Persistence;
-using EduCore.Modules.Identity.Domain;
+using EduCare.BuildingBlocks.Domain.Abstractions;
+using EduCare.BuildingBlocks.Infrastructure.Persistence;
+using EduCare.Modules.Identity.Domain;
 using Microsoft.EntityFrameworkCore;
 
-namespace EduCore.Modules.Identity.Persistence;
+namespace EduCare.Modules.Identity.Persistence;
 
 public sealed class IdentityDbContext(
     DbContextOptions<IdentityDbContext> options,
     IClock clock,
-    ICurrentActor currentActor) : EduCoreDbContextBase(options, clock, currentActor)
+    ICurrentActor currentActor) : EduCareDbContextBase(options, clock, currentActor)
 {
     public DbSet<User> Users => Set<User>();
     public DbSet<EmailVerificationToken> EmailVerificationTokens => Set<EmailVerificationToken>();
@@ -201,6 +201,8 @@ public sealed class IdentityDbContext(
         {
             b.ToTable("security_policies");
             b.HasKey(x => x.TenantId);
+            b.Property(x => x.MinPasswordLength).HasDefaultValue(8);
+            b.Property(x => x.IpAllowlistCidrs).HasMaxLength(2000);
         });
 
         modelBuilder.Entity<UserSession>(b =>

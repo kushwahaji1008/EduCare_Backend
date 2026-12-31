@@ -1,8 +1,8 @@
-using EduCore.BuildingBlocks.Abstractions.Entitlements;
-using EduCore.Modules.Platform.Domain;
+using EduCare.BuildingBlocks.Abstractions.Entitlements;
+using EduCare.Modules.Platform.Domain;
 using Microsoft.EntityFrameworkCore;
 
-namespace EduCore.Modules.Platform.Persistence;
+namespace EduCare.Modules.Platform.Persistence;
 
 /// <summary>
 /// Idempotently seeds the 18 canonical feature_catalog rows and baseline SaaS plans

@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 #nullable disable
 #pragma warning disable CA1861
 
-namespace EduCore.Modules.Platform.Persistence.Migrations
+namespace EduCare.Modules.Platform.Persistence.Migrations
 {
     /// <inheritdoc />
     public partial class AddPlatformControlPlaneOps : Migration
@@ -228,17 +228,17 @@ namespace EduCore.Modules.Platform.Persistence.Migrations
                             v_tbl || '_isolation', v_tbl);
                     END LOOP;
 
-                    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'educore_app') THEN
-                        GRANT USAGE, SELECT ON SEQUENCE public.support_ticket_seq TO educore_app;
-                        GRANT USAGE, SELECT ON SEQUENCE public.saas_invoice_seq TO educore_app;
+                    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'educare_app') THEN
+                        GRANT USAGE, SELECT ON SEQUENCE public.support_ticket_seq TO educare_app;
+                        GRANT USAGE, SELECT ON SEQUENCE public.saas_invoice_seq TO educare_app;
                         GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
                             public.platform_support_tickets,
                             public.platform_support_ticket_messages,
                             public.platform_support_access_grants,
                             public.platform_notices
-                            TO educore_app;
-                        GRANT SELECT, INSERT ON TABLE public.subscription_invoice_transactions TO educore_app;
-                        REVOKE UPDATE, DELETE, TRUNCATE ON TABLE public.subscription_invoice_transactions FROM educore_app;
+                            TO educare_app;
+                        GRANT SELECT, INSERT ON TABLE public.subscription_invoice_transactions TO educare_app;
+                        REVOKE UPDATE, DELETE, TRUNCATE ON TABLE public.subscription_invoice_transactions FROM educare_app;
                     END IF;
                 END
                 $$;

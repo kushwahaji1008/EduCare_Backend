@@ -1,10 +1,10 @@
-using EduCore.BuildingBlocks.Abstractions.Security;
-using EduCore.BuildingBlocks.Infrastructure.Context;
-using EduCore.BuildingBlocks.Security;
-using EduCore.Modules.Identity.Services;
+using EduCare.BuildingBlocks.Abstractions.Security;
+using EduCare.BuildingBlocks.Infrastructure.Context;
+using EduCare.BuildingBlocks.Security;
+using EduCare.Modules.Identity.Services;
 using Microsoft.AspNetCore.Http;
 
-namespace EduCore.Modules.Identity.Security;
+namespace EduCare.Modules.Identity.Security;
 
 /// <summary>
 /// Authenticates browser requests strictly from the HttpOnly session cookie (SEC-IAM-002).
@@ -21,6 +21,7 @@ public sealed class SessionAuthenticationMiddleware(RequestDelegate next)
         "/api/v1/auth/csrf",
         "/api/v1/auth/refresh",
         "/api/v1/system/info",
+        "/api/v1/system/versions",
         "/health",
         "/health/live",
         "/health/ready"
@@ -40,7 +41,9 @@ public sealed class SessionAuthenticationMiddleware(RequestDelegate next)
         if (context.Request.Cookies.TryGetValue(AuthCookieNames.Session, out string? rawSessionToken)
             && !string.IsNullOrWhiteSpace(rawSessionToken))
         {
-            var snapshot = await authenticator.AuthenticateSessionTokenAsync(rawSessionToken, context.RequestAborted);
+            var snapshot = authenticator is SessionAuthService sas
+                ? await sas.AuthenticateWithClientAsync(rawSessionToken, context.Connection.RemoteIpAddress?.ToString(), context.RequestAborted)
+                : await authenticator.AuthenticateSessionTokenAsync(rawSessionToken, context.RequestAborted);
             if (snapshot is not null)
             {
                 policyContext.SetSession(snapshot);
@@ -69,7 +72,7 @@ public sealed class SessionAuthenticationMiddleware(RequestDelegate next)
                     {
                         errorCode = "PASSWORD_CHANGE_REQUIRED",
                         title = "Password change required",
-                        detail = "You must change your temporary password before accessing EduCore.",
+                        detail = "You must change your temporary password before accessing EduCare.",
                         correlationId = context.TraceIdentifier
                     }, context.RequestAborted);
                     return;

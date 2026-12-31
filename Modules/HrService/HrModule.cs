@@ -1,14 +1,12 @@
-using EduCore.BuildingBlocks.Infrastructure.Context;
-using EduCore.BuildingBlocks.Abstractions.MultiTenancy;
-using EduCore.BuildingBlocks.Infrastructure.Persistence;
-using EduCore.BuildingBlocks.Persistence.MultiTenancy;
-using EduCore.Modules.Hr.Contracts;
-using EduCore.Modules.Hr.Persistence;
+using EduCare.BuildingBlocks.Infrastructure.Context;
+using EduCare.BuildingBlocks.Persistence.MultiTenancy;
+using EduCare.Modules.Hr.Contracts;
+using EduCare.Modules.Hr.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace EduCore.Modules.Hr;
+namespace EduCare.Modules.Hr;
 
 public sealed class EmployeeAvailabilityService(HrDbContext db, ScopedTenantContext tenantContext) : IEmployeeAvailabilityService
 {
@@ -57,14 +55,16 @@ public static class HrModule
 {
     public static IServiceCollection AddHrModule(this IServiceCollection services, IConfiguration configuration)
     {
-        string cs = configuration.GetConnectionString("Default")
+        _ = configuration.GetConnectionString("Default")
             ?? throw new InvalidOperationException("Missing 'ConnectionStrings:Default'.");
 
         services.AddDbContext<HrDbContext>((sp, options) =>
-            options.UseEduCoreTenantDatabase(sp, "__ef_migrations_hr"));
+            options.UseEduCareTenantDatabase(sp, "__ef_migrations_hr"));
 
         services.AddScoped<IEmployeeAvailabilityService, EmployeeAvailabilityService>();
-        services.AddScoped<EduCore.Modules.Hr.Services.HrAppService>();
+        services.AddScoped<Services.HrCacheHelper>();
+        services.AddScoped<Services.HrAppService>();
+        services.AddScoped<Services.HrWorkforceService>();
         return services;
     }
 }

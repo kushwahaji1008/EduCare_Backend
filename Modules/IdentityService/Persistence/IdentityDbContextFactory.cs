@@ -1,9 +1,9 @@
-using EduCore.BuildingBlocks.Infrastructure.Context;
-using EduCore.BuildingBlocks.Infrastructure.Time;
+using EduCare.BuildingBlocks.Infrastructure.Context;
+using EduCare.BuildingBlocks.Infrastructure.Time;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 
-namespace EduCore.Modules.Identity.Persistence;
+namespace EduCare.Modules.Identity.Persistence;
 
 public sealed class IdentityDbContextFactory : IDesignTimeDbContextFactory<IdentityDbContext>
 {
@@ -11,8 +11,8 @@ public sealed class IdentityDbContextFactory : IDesignTimeDbContextFactory<Ident
     {
         string connectionString =
             Environment.GetEnvironmentVariable("ConnectionStrings__Migrations")
-            ?? Environment.GetEnvironmentVariable("EDUCORE_MIGRATIONS_CONNECTION")
-            ?? "Host=localhost;Port=5432;Database=educore;Username=educore_owner;Password=design_time_only";
+            ?? Environment.GetEnvironmentVariable("EDUCARE_MIGRATIONS_CONNECTION")
+            ?? "Host=localhost;Port=5432;Database=educare;Username=educare_owner;Password=design_time_only";
 
         var optionsBuilder = new DbContextOptionsBuilder<IdentityDbContext>();
         optionsBuilder

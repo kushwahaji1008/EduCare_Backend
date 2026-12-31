@@ -1,21 +1,21 @@
 groups:
-  - name: educore-platform-alerts
+  - name: educare-platform-alerts
     rules:
-      - alert: EduCoreApiDown
-        expr: up{job="educore-api"} == 0
+      - alert: EduCareApiDown
+        expr: up{job="educare-api"} == 0
         for: 1m
         labels:
           severity: critical
         annotations:
-          summary: "EduCore API target is down"
-      - alert: EduCoreHighHttp5xxRate
+          summary: "EduCare API target is down"
+      - alert: EduCareHighHttp5xxRate
         expr: rate(http_server_request_duration_seconds_count{http_response_status_code=~"5.."}[5m]) > 0.05
         for: 2m
         labels:
           severity: warning
         annotations:
-          summary: "Elevated HTTP 5xx error rate on EduCore API"
-      - alert: EduCoreReadLatencyP95High
+          summary: "Elevated HTTP 5xx error rate on EduCare API"
+      - alert: EduCareReadLatencyP95High
         expr: histogram_quantile(0.95, sum(rate(http_server_request_duration_seconds_bucket[5m])) by (le)) > 0.5
         for: 5m
         labels:

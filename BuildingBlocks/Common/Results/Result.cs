@@ -1,4 +1,4 @@
-namespace EduCore.BuildingBlocks.Domain.Results;
+namespace EduCare.BuildingBlocks.Domain.Results;
 
 public enum ErrorType
 {

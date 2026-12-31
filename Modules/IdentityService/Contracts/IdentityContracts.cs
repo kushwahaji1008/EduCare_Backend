@@ -1,4 +1,4 @@
-namespace EduCore.Modules.Identity.Contracts;
+namespace EduCare.Modules.Identity.Contracts;
 
 /// <summary>
 /// Public contract surface for the Identity &amp; Access module (R1).

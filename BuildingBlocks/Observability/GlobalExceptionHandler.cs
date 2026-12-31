@@ -1,9 +1,9 @@
-using EduCore.BuildingBlocks.Abstractions.MultiTenancy;
-using EduCore.BuildingBlocks.Domain.Exceptions;
+using EduCare.BuildingBlocks.Abstractions.MultiTenancy;
+using EduCare.BuildingBlocks.Domain.Exceptions;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 
-namespace EduCore.BuildingBlocks.Observability;
+namespace EduCare.BuildingBlocks.Observability;
 
 /// <summary>
 /// Converts unhandled exceptions into RFC 9457 ProblemDetails with stable error codes

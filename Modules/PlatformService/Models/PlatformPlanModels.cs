@@ -1,4 +1,4 @@
-namespace EduCore.Modules.Platform.Models;
+namespace EduCare.Modules.Platform.Models;
 
 public sealed record PlanFeatureInput(
     string FeatureKey,
@@ -52,3 +52,7 @@ public sealed record SetTenantFeatureOverrideRequest(
 public sealed record ChangeSubscriptionPlanRequest(
     string PlanCode,
     string BillingInterval = "monthly");
+
+public sealed record SetPlanStatusRequest(bool IsActive);
+
+public sealed record CancelSubscriptionRequest(string? Reason = null);

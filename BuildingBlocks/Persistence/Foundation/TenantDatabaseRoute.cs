@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace EduCore.BuildingBlocks.Infrastructure.Persistence.MultiTenancy;
+namespace EduCare.BuildingBlocks.Infrastructure.Persistence.MultiTenancy;
 
 /// <summary>
 /// Global control-plane routing table mapping each (tenant_id, workload) pair to its own

@@ -1,4 +1,4 @@
-namespace EduCore.BuildingBlocks.Abstractions.Cqrs;
+namespace EduCare.BuildingBlocks.Abstractions.Cqrs;
 
 /// <summary>Native lightweight CQRS marker &amp; handler ports (no MediatR license dependency).</summary>
 public interface ICommand<out TResult>;

@@ -1,4 +1,4 @@
-namespace EduCore.Modules.Crm.Contracts;
+namespace EduCare.Modules.Crm.Contracts;
 
 public enum LeadStatus
 {
@@ -8,7 +8,10 @@ public enum LeadStatus
     Qualified = 4,
     Applied = 5,
     Converted = 6,
-    Lost = 7
+    Lost = 7,
+    FollowUpScheduled = 8,
+    DemoAttended = 9,
+    Withdrawn = 10
 }
 
 public enum LeadPriority
@@ -28,11 +31,42 @@ public enum AdmissionStatus
     Approved = 5,
     Rejected = 6,
     Withdrawn = 7,
-    Enrolled = 8
+    Enrolled = 8,
+    DocumentsSubmitted = 9,
+    DocumentsVerified = 10,
+    DocsRequested = 11
 }
+
+public enum AssignmentStrategy
+{
+    Manual = 1,
+    RoundRobin = 2,
+    LowestActiveLoad = 3,
+    BranchBased = 4
+}
+
+public sealed record AdmissionEnrolledIntegrationEvent(
+    Guid TenantId,
+    Guid BranchId,
+    Guid ApplicationId,
+    string ApplicationNumber,
+    Guid StudentId,
+    string AdmissionNumber,
+    Guid GuardianId,
+    Guid EnrollmentId,
+    string AcademicSessionName,
+    string? TargetClassName,
+    string? TargetBatchName,
+    string? TargetCourseName,
+    string StudentName,
+    string? PrimaryGuardianEmail,
+    string PrimaryGuardianPhone,
+    Guid ActorUserId,
+    DateTimeOffset OccurredAtUtc);
 
 public static class CrmModuleInfo
 {
-    public const string Name = "Crm";
-    public const string TargetRelease = "R2";
+    public const string Name = "AdmissionsService";
+    public const string EntitlementKey = "service.admissions";
+    public const string EnrolledEventType = "admissions.enrolled.v1";
 }

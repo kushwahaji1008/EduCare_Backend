@@ -4,15 +4,15 @@ using System.Reflection;
 
 using System.Runtime.InteropServices;
 
-using EduCore.BuildingBlocks.Application.Caching;
+using EduCare.BuildingBlocks.Application.Caching;
 
-using EduCore.BuildingBlocks.Application.Storage;
+using EduCare.BuildingBlocks.Application.Storage;
 
-using EduCore.BuildingBlocks.Domain.Abstractions;
+using EduCare.BuildingBlocks.Domain.Abstractions;
 
-using EduCore.BuildingBlocks.Infrastructure.Caching;
+using EduCare.BuildingBlocks.Infrastructure.Caching;
 
-using EduCore.Modules.System.Persistence;
+using EduCare.Modules.System.Persistence;
 
 using Microsoft.AspNetCore.Http;
 
@@ -24,13 +24,13 @@ using Microsoft.Extensions.DependencyInjection;
 
 using Microsoft.Extensions.Hosting;
 
-using EduCore.BuildingBlocks.Application.Results;
+using EduCare.BuildingBlocks.Application.Results;
+using EduCare.BuildingBlocks.Observability;
+using EduCare.Modules.Platform.Models;
 
-using EduCore.Modules.Platform.Models;
 
 
-
-namespace EduCore.Modules.Platform.Services;
+namespace EduCare.Modules.Platform.Services;
 
 
 
@@ -45,8 +45,8 @@ public sealed class SystemInfoAppService(IClock clock, IConfiguration configurat
         var redis = await CheckRedisAsync(redisOptions, serviceProvider, cancellationToken);
         var storage = CheckStorageConfig(storageOptions);
 
-        string serviceName = configuration["EDUCORE_SERVICE_NAME"] ?? "educore-api";
-        string version = Assembly.GetEntryAssembly()?.GetName().Version?.ToString() ?? "0.1.0";
+        string serviceName = configuration["EDUCARE_SERVICE_NAME"] ?? "educare-api";
+        string version = VersionManifest.Current.GetHostVersion(Assembly.GetEntryAssembly()?.GetName().Name);
         string env = serviceProvider.GetRequiredService<IHostEnvironment>().EnvironmentName;
 
         return ServiceOutcome.Ok(new SystemInfoResponse(
@@ -60,6 +60,9 @@ public sealed class SystemInfoAppService(IClock clock, IConfiguration configurat
             Redis: redis,
             Storage: storage));
     }
+
+    public static ServiceOutcome GetVersions()
+        => ServiceOutcome.Ok(VersionManifest.Current);
 
 
 

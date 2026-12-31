@@ -94,9 +94,9 @@ BEGIN
 
     DO $$
     BEGIN
-        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'educore_app') THEN
-            GRANT SELECT ON TABLE public.feature_catalog TO educore_app;
-            GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.tenant_feature_overrides TO educore_app;
+        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'educare_app') THEN
+            GRANT SELECT ON TABLE public.feature_catalog TO educare_app;
+            GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.tenant_feature_overrides TO educare_app;
         END IF;
     END
     $$;

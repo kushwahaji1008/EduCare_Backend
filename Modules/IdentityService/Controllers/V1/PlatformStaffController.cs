@@ -1,10 +1,10 @@
-using EduCore.BuildingBlocks.Security;
-using EduCore.Modules.Identity.Models;
-using EduCore.Modules.Identity.Services;
+using EduCare.BuildingBlocks.Security;
+using EduCare.Modules.Identity.Models;
+using EduCare.Modules.Identity.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
-namespace EduCore.Modules.Identity.Controllers.V1;
+namespace EduCare.Modules.Identity.Controllers.V1;
 
 [ApiController]
 [Route("/api/v1/platform")]

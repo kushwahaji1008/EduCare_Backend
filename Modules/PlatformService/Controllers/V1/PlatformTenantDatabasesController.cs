@@ -1,10 +1,10 @@
-using EduCore.BuildingBlocks.Abstractions.MultiTenancy;
-using EduCore.BuildingBlocks.Security;
-using EduCore.Modules.Platform.Services;
+using EduCare.BuildingBlocks.Abstractions.MultiTenancy;
+using EduCare.BuildingBlocks.Security;
+using EduCare.Modules.Platform.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
-namespace EduCore.Modules.Platform.Controllers.V1;
+namespace EduCare.Modules.Platform.Controllers.V1;
 
 /// <summary>
 /// Thin SaaS control-plane controller for managing a tenant's single dedicated PostgreSQL database

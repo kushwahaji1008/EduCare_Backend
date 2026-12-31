@@ -1,10 +1,10 @@
 using System.Diagnostics;
 using System.Text.RegularExpressions;
-using EduCore.BuildingBlocks.Domain.Abstractions;
+using EduCare.BuildingBlocks.Domain.Abstractions;
 using Microsoft.AspNetCore.Http;
 using Serilog.Context;
 
-namespace EduCore.BuildingBlocks.Infrastructure.Observability;
+namespace EduCare.BuildingBlocks.Infrastructure.Observability;
 
 /// <summary>
 /// Propagates a sanitized X-Correlation-Id header on every HTTP request and response,
@@ -28,7 +28,7 @@ public sealed partial class CorrelationIdMiddleware(RequestDelegate next)
         context.Response.Headers[HeaderName] = correlationId;
         correlationSetter.SetCorrelationId(correlationId);
 
-        Activity.Current?.SetTag("educore.correlation_id", correlationId);
+        Activity.Current?.SetTag("educare.correlation_id", correlationId);
 
         using (LogContext.PushProperty("CorrelationId", correlationId))
         using (LogContext.PushProperty("TraceId", Activity.Current?.TraceId.ToString()))

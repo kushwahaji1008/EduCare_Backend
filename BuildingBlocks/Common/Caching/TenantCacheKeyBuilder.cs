@@ -1,10 +1,10 @@
 using System.Text.RegularExpressions;
-using EduCore.BuildingBlocks.Domain.Abstractions;
-using EduCore.BuildingBlocks.Domain.Exceptions;
+using EduCare.BuildingBlocks.Domain.Abstractions;
+using EduCare.BuildingBlocks.Domain.Exceptions;
 
-namespace EduCore.BuildingBlocks.Application.Caching;
+namespace EduCare.BuildingBlocks.Application.Caching;
 
-public sealed partial class TenantCacheKeyBuilder(ITenantContext tenantContext, string globalPrefix = "educore:") : ITenantCacheKeyBuilder
+public sealed partial class TenantCacheKeyBuilder(ITenantContext tenantContext, string globalPrefix = "educare:") : ITenantCacheKeyBuilder
 {
     [GeneratedRegex("^[a-zA-Z0-9._-]+$", RegexOptions.Compiled)]
     private static partial Regex SafeSegmentRegex();

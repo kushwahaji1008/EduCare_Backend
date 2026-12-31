@@ -1,8 +1,8 @@
-using EduCore.BuildingBlocks.Application.Outbox;
+using EduCare.BuildingBlocks.Application.Outbox;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace EduCore.BuildingBlocks.Infrastructure.Persistence.Outbox;
+namespace EduCare.BuildingBlocks.Infrastructure.Persistence.Outbox;
 
 public enum OutboxMessageStatus
 {

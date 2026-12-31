@@ -1,11 +1,11 @@
-using EduCore.BuildingBlocks.Domain.Abstractions;
-using EduCore.BuildingBlocks.Infrastructure.Context;
-using EduCore.Modules.Students.Contracts;
-using EduCore.Modules.Students.Domain;
-using EduCore.Modules.Students.Persistence;
+using EduCare.BuildingBlocks.Domain.Abstractions;
+using EduCare.BuildingBlocks.Infrastructure.Context;
+using EduCare.Modules.Students.Contracts;
+using EduCare.Modules.Students.Domain;
+using EduCare.Modules.Students.Persistence;
 using Microsoft.EntityFrameworkCore;
 
-namespace EduCore.Modules.Students.Services;
+namespace EduCare.Modules.Students.Services;
 
 public sealed class StudentEnrollmentService(
     StudentsDbContext db,
@@ -20,6 +20,27 @@ public sealed class StudentEnrollmentService(
         tenantContext.SetVerifiedTenant(request.TenantId, request.BranchId);
 
         await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
+
+        // Idempotency guard: repeated enrollment requests for the same (TenantId, AdmissionId)
+        // MUST return the existing student record instead of creating duplicates.
+        var existingStudent = await db.Students
+            .AsNoTracking()
+            .FirstOrDefaultAsync(s => s.TenantId == request.TenantId && s.AdmissionId == request.AdmissionId, cancellationToken);
+        if (existingStudent is not null)
+        {
+            var existingGuardianId = await db.StudentGuardians
+                .AsNoTracking()
+                .Where(sg => sg.TenantId == request.TenantId && sg.StudentId == existingStudent.Id && sg.IsPrimary)
+                .Select(sg => sg.GuardianId)
+                .FirstOrDefaultAsync(cancellationToken);
+            var existingEnrollmentId = await db.Enrollments
+                .AsNoTracking()
+                .Where(e => e.TenantId == request.TenantId && e.StudentId == existingStudent.Id && e.IsCurrent)
+                .Select(e => e.Id)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            return new EnrolledStudentResult(existingStudent.Id, existingStudent.AdmissionNumber, existingGuardianId, existingEnrollmentId);
+        }
 
         var student = new Student
         {

@@ -1,9 +1,9 @@
-using EduCore.BuildingBlocks.Abstractions.Entitlements;
-using EduCore.BuildingBlocks.Security;
+using EduCare.BuildingBlocks.Abstractions.Entitlements;
+using EduCare.BuildingBlocks.Security;
 
-using EduCore.Modules.Notification.Models;
+using EduCare.Modules.Notification.Models;
 
-using EduCore.Modules.Notification.Services;
+using EduCare.Modules.Notification.Services;
 
 using Microsoft.AspNetCore.Http;
 
@@ -13,7 +13,7 @@ using Microsoft.AspNetCore.RateLimiting;
 
 
 
-namespace EduCore.Modules.Notification.Controllers.V1;
+namespace EduCare.Modules.Notification.Controllers.V1;
 
 
 

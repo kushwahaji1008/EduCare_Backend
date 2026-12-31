@@ -1,4 +1,4 @@
-namespace EduCore.BuildingBlocks.Application.Outbox;
+namespace EduCare.BuildingBlocks.Application.Outbox;
 
 public sealed record OutboxEnvelope(
     Guid EventId,

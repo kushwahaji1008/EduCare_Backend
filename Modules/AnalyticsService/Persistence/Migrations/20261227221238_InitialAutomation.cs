@@ -1,11 +1,11 @@
 ﻿#pragma warning disable CA1861
 using System;
-using EduCore.BuildingBlocks.Infrastructure.Persistence;
+using EduCare.BuildingBlocks.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace EduCore.Modules.Automation.Persistence.Migrations
+namespace EduCare.Modules.Automation.Persistence.Migrations
 {
     /// <inheritdoc />
     public partial class InitialAutomation : Migration
@@ -274,7 +274,7 @@ namespace EduCore.Modules.Automation.Persistence.Migrations
                 migrationBuilder.Sql(RlsMigrationSql.EnableForceTenantRls(table));
             }
 
-            // FR-AI-001: Keep AI tool boundary invocation logs append-only for educore_app
+            // FR-AI-001: Keep AI tool boundary invocation logs append-only for educare_app
             migrationBuilder.Sql(RlsMigrationSql.EnforceAppendOnlyForAppRole("ai_tool_invocation_logs"));
         }
 

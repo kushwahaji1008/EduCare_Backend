@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace EduCore.BuildingBlocks.Persistence.Foundation.Migrations
+namespace EduCare.BuildingBlocks.Persistence.Foundation.Migrations
 {
     /// <inheritdoc />
     public partial class AddTenantDatabaseRoutes : Migration

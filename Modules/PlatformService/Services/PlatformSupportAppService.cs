@@ -1,16 +1,16 @@
 using System.Globalization;
 using System.Text.Json;
-using EduCore.BuildingBlocks.Abstractions.Security;
-using EduCore.BuildingBlocks.Application.Pagination;
-using EduCore.BuildingBlocks.Application.Results;
-using EduCore.BuildingBlocks.Domain.Abstractions;
-using EduCore.Modules.Platform.Domain;
-using EduCore.Modules.Platform.Models;
-using EduCore.Modules.Platform.Persistence;
+using EduCare.BuildingBlocks.Abstractions.Security;
+using EduCare.BuildingBlocks.Application.Pagination;
+using EduCare.BuildingBlocks.Application.Results;
+using EduCare.BuildingBlocks.Domain.Abstractions;
+using EduCare.Modules.Platform.Domain;
+using EduCare.Modules.Platform.Models;
+using EduCare.Modules.Platform.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
-namespace EduCore.Modules.Platform.Services;
+namespace EduCare.Modules.Platform.Services;
 
 public sealed class PlatformSupportAppService(
     PlatformDbContext db,
@@ -342,7 +342,7 @@ public sealed class PlatformSupportAppService(
         return ServiceOutcome.Ok(new { ticket.Id, ticket.Status, ticket.Priority, ticket.AssignedToUserId, ticket.ResolvedAtUtc, ticket.UpdatedAtUtc });
     }
 
-    public async Task<ServiceOutcome> ListPlatformGrantsAsync(string? status, CancellationToken cancellationToken)
+    public async Task<ServiceOutcome> ListPlatformGrantsAsync(string? status, CancellationToken cancellationToken, Guid? tenantId = null)
     {
         var (_, err) = AuthorizePlatform(PermissionCodes.PlatformTicketsRead, PermissionCodes.PlatformSupportAccessApprove, PermissionCodes.PlatformSecurityRead);
         if (err is not null) { return err; }
@@ -350,6 +350,7 @@ public sealed class PlatformSupportAppService(
         await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
         var query = db.PlatformSupportAccessGrants.AsNoTracking();
         if (!string.IsNullOrWhiteSpace(status)) { query = query.Where(g => g.Status == status.Trim()); }
+        if (tenantId.HasValue) { query = query.Where(g => g.TenantId == tenantId.Value); }
 
         var raw = await query.OrderByDescending(g => g.RequestedAtUtc).Take(100).ToListAsync(cancellationToken);
         var tenantIds = raw.Select(g => g.TenantId).Distinct().ToList();

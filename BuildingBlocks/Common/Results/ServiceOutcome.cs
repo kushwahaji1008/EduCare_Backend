@@ -1,4 +1,4 @@
-namespace EduCore.BuildingBlocks.Application.Results;
+namespace EduCare.BuildingBlocks.Application.Results;
 
 /// <summary>
 /// Framework-agnostic outcome returned by module Services so Controllers stay thin

@@ -1,7 +1,7 @@
-using EduCore.BuildingBlocks.Domain.Abstractions;
+using EduCare.BuildingBlocks.Domain.Abstractions;
 using Microsoft.EntityFrameworkCore;
 
-namespace EduCore.BuildingBlocks.Infrastructure.Persistence;
+namespace EduCare.BuildingBlocks.Infrastructure.Persistence;
 
 /// <summary>
 /// Generates consistent PostgreSQL Row-Level Security (RLS) migration SQL (SEC-TEN-002).
@@ -174,7 +174,7 @@ public static class RlsMigrationSql
             """;
     }
 
-    public static string EnforceAppendOnlyForAppRole(string tableName, string appRole = "educore_app", string schema = "public")
+    public static string EnforceAppendOnlyForAppRole(string tableName, string appRole = "educare_app", string schema = "public")
     {
         ValidateIdentifier(tableName, nameof(tableName));
         ValidateIdentifier(appRole, nameof(appRole));
@@ -216,7 +216,7 @@ public static class TenantModelBuilderExtensions
     }
 }
 
-public sealed class EduCoreDbContextUnitOfWork<TDbContext>(
+public sealed class EduCareDbContextUnitOfWork<TDbContext>(
     TDbContext dbContext,
     ITenantContext tenantContext) : IUnitOfWork
     where TDbContext : DbContext

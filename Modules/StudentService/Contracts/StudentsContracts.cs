@@ -1,4 +1,4 @@
-namespace EduCore.Modules.Students.Contracts;
+namespace EduCare.Modules.Students.Contracts;
 
 public enum StudentStatus
 {
@@ -6,7 +6,8 @@ public enum StudentStatus
     Promoted = 2,
     Transferred = 3,
     Withdrawn = 4,
-    Alumni = 5
+    Alumni = 5,
+    Inactive = 6
 }
 
 public enum GuardianRelationshipType

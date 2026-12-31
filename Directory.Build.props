@@ -10,4 +10,5 @@
     <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
     <NoWarn>$(NoWarn);CA1848;CA1873;CA1062;CA1716;CA2007</NoWarn>
   </PropertyGroup>
+  <Import Project="Directory.Versions.props" />
 </Project>

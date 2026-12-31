@@ -1,7 +1,7 @@
-using EduCore.BuildingBlocks.Abstractions.Security;
-using EduCore.BuildingBlocks.Domain.Exceptions;
+using EduCare.BuildingBlocks.Abstractions.Security;
+using EduCare.BuildingBlocks.Domain.Exceptions;
 
-namespace EduCore.BuildingBlocks.Security;
+namespace EduCare.BuildingBlocks.Security;
 
 public sealed class PermissionAuthorizer : IPermissionAuthorizer
 {

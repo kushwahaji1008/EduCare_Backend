@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace EduCore.BuildingBlocks.Infrastructure.Persistence.Security;
+namespace EduCare.BuildingBlocks.Infrastructure.Persistence.Security;
 
 /// <summary>
 /// Persists ASP.NET Core DataProtection key ring XML elements in PostgreSQL so encrypted

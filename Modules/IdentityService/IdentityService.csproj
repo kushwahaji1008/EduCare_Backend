@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
-    <RootNamespace>EduCore.Modules.Identity</RootNamespace>
+    <RootNamespace>EduCare.Modules.Identity</RootNamespace>
     <AssemblyName>IdentityService</AssemblyName>
     <OutputType>Exe</OutputType>
     <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>

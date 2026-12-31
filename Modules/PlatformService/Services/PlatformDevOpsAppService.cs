@@ -1,17 +1,17 @@
 using System.Text.RegularExpressions;
-using EduCore.BuildingBlocks.Abstractions.Security;
-using EduCore.BuildingBlocks.Application.Caching;
-using EduCore.BuildingBlocks.Application.Results;
-using EduCore.BuildingBlocks.Domain.Abstractions;
-using EduCore.BuildingBlocks.Infrastructure.Persistence.Outbox;
-using EduCore.Modules.Platform.Domain;
-using EduCore.Modules.Platform.Models;
-using EduCore.Modules.Platform.Persistence;
-using EduCore.Modules.System.Persistence;
+using EduCare.BuildingBlocks.Abstractions.Security;
+using EduCare.BuildingBlocks.Application.Caching;
+using EduCare.BuildingBlocks.Application.Results;
+using EduCare.BuildingBlocks.Domain.Abstractions;
+using EduCare.BuildingBlocks.Infrastructure.Persistence.Outbox;
+using EduCare.Modules.Platform.Domain;
+using EduCare.Modules.Platform.Models;
+using EduCare.Modules.Platform.Persistence;
+using EduCare.Modules.System.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace EduCore.Modules.Platform.Services;
+namespace EduCare.Modules.Platform.Services;
 
 /// <summary>
 /// Developer / SRE control-plane operations: feature flags (cached in Redis), outbox/DLQ

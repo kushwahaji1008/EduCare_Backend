@@ -1,4 +1,4 @@
-namespace EduCore.BuildingBlocks.Domain.Abstractions;
+namespace EduCare.BuildingBlocks.Domain.Abstractions;
 
 public interface IClock
 {

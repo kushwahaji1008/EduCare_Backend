@@ -1,19 +1,19 @@
-using EduCore.BuildingBlocks.Abstractions.Entitlements;
-using EduCore.BuildingBlocks.Abstractions.Security;
-using EduCore.BuildingBlocks.Application.Caching;
-using EduCore.BuildingBlocks.Application.Pagination;
-using EduCore.BuildingBlocks.Domain.Abstractions;
-using EduCore.Modules.Platform.Contracts;
-using EduCore.Modules.Platform.Domain;
-using EduCore.Modules.Platform.Models;
-using EduCore.Modules.Platform.Persistence;
-using EduCore.Modules.System.Persistence;
+using EduCare.BuildingBlocks.Abstractions.Entitlements;
+using EduCare.BuildingBlocks.Abstractions.Security;
+using EduCare.BuildingBlocks.Application.Caching;
+using EduCare.BuildingBlocks.Application.Pagination;
+using EduCare.BuildingBlocks.Domain.Abstractions;
+using EduCare.Modules.Platform.Contracts;
+using EduCare.Modules.Platform.Domain;
+using EduCare.Modules.Platform.Models;
+using EduCare.Modules.Platform.Persistence;
+using EduCare.Modules.System.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using EduCore.BuildingBlocks.Application.Results;
+using EduCare.BuildingBlocks.Application.Results;
 using System.Text.Json;
 
-namespace EduCore.Modules.Platform.Services;
+namespace EduCare.Modules.Platform.Services;
 
 public sealed class PlatformAdminAppService(
     PlatformDbContext db,
@@ -193,8 +193,14 @@ public sealed class PlatformAdminAppService(
 
 
 
-    public async Task<ServiceOutcome> ListPlatformTenantsAsync(int? page, int? pageSize, string? search, CancellationToken cancellationToken)
-
+    public async Task<ServiceOutcome> ListPlatformTenantsAsync(
+        int? page,
+        int? pageSize,
+        string? search,
+        string? status = null,
+        string? planCode = null,
+        string? institutionType = null,
+        CancellationToken cancellationToken = default)
     {
         var (_, authErr) = CheckPermission(authz, PermissionCodes.PlatformTenantsRead, requireTenantScope: false, requirePlatformScope: true);
 
@@ -207,7 +213,27 @@ public sealed class PlatformAdminAppService(
         if (!string.IsNullOrWhiteSpace(search))
         {
             string pattern = $"%{search.Trim()}%";
-            query = query.Where(t => EF.Functions.ILike(t.Name, pattern) || EF.Functions.ILike(t.Slug, pattern));
+            query = query.Where(t => EF.Functions.ILike(t.Name, pattern) || EF.Functions.ILike(t.Slug, pattern) || EF.Functions.ILike(t.ContactEmail, pattern));
+        }
+
+        if (!string.IsNullOrWhiteSpace(status) && Enum.TryParse<TenantStatus>(status.Trim(), ignoreCase: true, out var parsedStatus))
+        {
+            query = query.Where(t => t.Status == parsedStatus);
+        }
+
+        if (!string.IsNullOrWhiteSpace(institutionType) && Enum.TryParse<InstitutionType>(institutionType.Trim(), ignoreCase: true, out var parsedType))
+        {
+            query = query.Where(t => t.InstitutionType == parsedType);
+        }
+
+        if (!string.IsNullOrWhiteSpace(planCode))
+        {
+            string code = planCode.Trim().ToUpperInvariant();
+            var matchingTenantIds = db.TenantSubscriptions.AsNoTracking()
+                .Where(s => s.Plan != null && s.Plan.Code == code)
+                .Select(s => s.TenantId)
+                .Distinct();
+            query = query.Where(t => matchingTenantIds.Contains(t.Id));
         }
 
         long total = await query.LongCountAsync(cancellationToken);
@@ -247,6 +273,15 @@ public sealed class PlatformAdminAppService(
         if (tenant is null)
         {
             return ServiceOutcome.Fail( 404, "TENANT_NOT_FOUND", "Not found", "Tenant not found.");
+        }
+
+        if (!PlatformLifecycleRules.IsValidTenantTransition(tenant.Status, request.Status))
+        {
+            return ServiceOutcome.Fail(
+                409,
+                "INVALID_LIFECYCLE_TRANSITION",
+                "Invalid tenant transition",
+                $"Transition from '{tenant.Status}' to '{request.Status}' is not permitted.");
         }
 
         string previousStatus = tenant.Status.ToString();
@@ -368,6 +403,55 @@ public sealed class PlatformAdminAppService(
             .ToListAsync(cancellationToken);
 
         return ServiceOutcome.Ok(plans);
+    }
+
+    public async Task<ServiceOutcome> GetPlatformPlanByIdAsync(Guid planId, CancellationToken cancellationToken)
+    {
+        var (_, authErr) = CheckPermission(authz, PermissionCodes.PlatformPlansRead, requireTenantScope: false, requirePlatformScope: true);
+        if (authErr is not null) { return authErr; }
+
+        var plan = await db.SubscriptionPlans
+            .AsNoTracking()
+            .Include(p => p.Features)
+            .FirstOrDefaultAsync(p => p.Id == planId, cancellationToken);
+        if (plan is null)
+        {
+            return ServiceOutcome.Fail(404, "PLAN_NOT_FOUND", "Not found", "Subscription plan not found.");
+        }
+
+        return ServiceOutcome.Ok(ToPlanResponse(plan));
+    }
+
+    public async Task<ServiceOutcome> SetPlatformPlanStatusAsync(Guid planId, SetPlanStatusRequest request, string correlationId, CancellationToken cancellationToken)
+    {
+        var (session, authErr) = CheckPermission(authz, PermissionCodes.PlatformPlansManage, requireTenantScope: false, requirePlatformScope: true);
+        if (authErr is not null || session is null) { return authErr!; }
+
+        var plan = await db.SubscriptionPlans.Include(p => p.Features).FirstOrDefaultAsync(p => p.Id == planId, cancellationToken);
+        if (plan is null)
+        {
+            return ServiceOutcome.Fail(404, "PLAN_NOT_FOUND", "Not found", "Subscription plan not found.");
+        }
+
+        bool previous = plan.IsActive;
+        plan.IsActive = request.IsActive;
+        plan.UpdatedAtUtc = clock.UtcNow;
+        await db.SaveChangesAsync(cancellationToken);
+
+        await entitlementResolver.InvalidatePlanAsync(plan.Id, cancellationToken);
+        var planCache = serviceProvider.GetService<IDistributedCacheService>();
+        if (planCache is not null)
+        {
+            await planCache.RemoveAsync(PublicPlansCacheKey, cancellationToken);
+        }
+
+        await audit.RecordAsync(null, null, session.UserId, "platform-admin",
+            request.IsActive ? "platform.plan_activated" : "platform.plan_deactivated",
+            "subscription_plan", plan.Id.ToString("D"), "succeeded", plan.Code, correlationId, null,
+            JsonSerializer.Serialize(new { from = previous, to = request.IsActive }),
+            cancellationToken: cancellationToken);
+
+        return ServiceOutcome.Ok(ToPlanResponse(plan));
     }
 
     public async Task<ServiceOutcome> UpsertPlatformPlanAsync(UpsertSubscriptionPlanRequest request, string correlationId, CancellationToken cancellationToken)
@@ -562,6 +646,7 @@ public sealed class PlatformAdminAppService(
         await db.Database.ExecuteSqlInterpolatedAsync($"SELECT set_config('app.tenant_id', {tenantId.ToString("D")}, true);", cancellationToken);
         var ov = await db.TenantFeatureOverrides.FirstOrDefaultAsync(o => o.TenantId == tenantId && o.FeatureKey == featureKey, cancellationToken);
         string source = string.IsNullOrWhiteSpace(request.Source) ? (request.IsEnabled ? "Addon" : "Revoked") : request.Source.Trim();
+        object? before = ov is null ? null : new { ov.FeatureKey, ov.IsEnabled, ov.LimitValue, ov.Source, ov.ExpiresAtUtc, ov.Reason };
 
         if (ov is null)
         {
@@ -589,10 +674,53 @@ public sealed class PlatformAdminAppService(
         await audit.RecordAsync(tenantId, null, session.UserId, "platform-admin",
             "platform.tenant_feature_override_set", "tenant_feature_override", $"{tenantId:D}:{featureKey}",
             "succeeded", $"{source}:enabled={request.IsEnabled}", correlationId, null,
-            JsonSerializer.Serialize(new { featureKey, request.IsEnabled, request.LimitValue, source, request.ExpiresAtUtc }),
+            JsonSerializer.Serialize(new
+            {
+                before,
+                after = new { featureKey, request.IsEnabled, request.LimitValue, source, request.ExpiresAtUtc, ov.Reason }
+            }),
             cancellationToken: cancellationToken);
 
         return ServiceOutcome.Ok(ov);
+    }
+
+    public async Task<ServiceOutcome> RemoveTenantFeatureOverrideAsync(
+        Guid tenantId,
+        string featureKey,
+        string correlationId,
+        CancellationToken cancellationToken)
+    {
+        var (session, authErr) = CheckPermission(authz, PermissionCodes.PlatformEntitlementsOverride, requireTenantScope: false, requirePlatformScope: true);
+        if (authErr is not null || session is null) { return authErr!; }
+
+        string key = (featureKey ?? string.Empty).Trim();
+        if (!EntitlementKeys.IsKnown(key))
+        {
+            return ServiceOutcome.Fail(400, "UNKNOWN_FEATURE_KEY", "Invalid feature key", $"Feature key '{key}' is not one of the 18 catalog features.");
+        }
+
+        await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT set_config('app.tenant_id', {tenantId.ToString("D")}, true);", cancellationToken);
+        var ov = await db.TenantFeatureOverrides.FirstOrDefaultAsync(o => o.TenantId == tenantId && o.FeatureKey == key, cancellationToken);
+        if (ov is null)
+        {
+            return ServiceOutcome.Fail(404, "OVERRIDE_NOT_FOUND", "Not found", $"No override found for feature '{key}'.");
+        }
+
+        var before = new { ov.FeatureKey, ov.IsEnabled, ov.LimitValue, ov.Source, ov.ExpiresAtUtc, ov.Reason };
+        db.TenantFeatureOverrides.Remove(ov);
+        await db.SaveChangesAsync(cancellationToken);
+        await tx.CommitAsync(cancellationToken);
+
+        await entitlementResolver.InvalidateTenantAsync(tenantId, cancellationToken);
+
+        await audit.RecordAsync(tenantId, null, session.UserId, "platform-admin",
+            "platform.tenant_feature_override_removed", "tenant_feature_override", $"{tenantId:D}:{key}",
+            "succeeded", "reverted_to_plan_default", correlationId, null,
+            JsonSerializer.Serialize(new { before, after = (object?)null }),
+            cancellationToken: cancellationToken);
+
+        return ServiceOutcome.Ok(new { removed = true, tenantId, featureKey = key });
     }
 
     private async Task<(List<PlanFeatureInput>? Items, ServiceOutcome? Error)> ValidatePlanFeaturesAsync(

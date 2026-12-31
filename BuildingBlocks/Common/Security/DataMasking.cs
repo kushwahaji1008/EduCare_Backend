@@ -1,4 +1,4 @@
-namespace EduCore.BuildingBlocks.Application.Security;
+namespace EduCare.BuildingBlocks.Application.Security;
 
 /// <summary>
 /// Masks personally identifiable and financial fields before logging, UI rendering,

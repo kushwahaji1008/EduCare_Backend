@@ -1,4 +1,4 @@
-namespace EduCore.Modules.Storage.Contracts;
+namespace EduCare.Modules.Storage.Contracts;
 
 public sealed record ExpiringDownloadTicket(
     string TicketToken,

@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 
-namespace EduCore.BuildingBlocks.Persistence;
+namespace EduCare.BuildingBlocks.Persistence;
 
 /// <summary>
 /// Resolves separate PostgreSQL connection sources for Docker vs. MonsterASP.NET hosting modes
@@ -10,14 +10,14 @@ namespace EduCore.BuildingBlocks.Persistence;
 /// </summary>
 public static class PostgresConnectionStringResolver
 {
-    public const string HostingModeEnvKey = "EDUCORE_HOSTING_MODE";
+    public const string HostingModeEnvKey = "EDUCARE_HOSTING_MODE";
     public const string DockerMode = "Docker";
     public const string MonsterAspMode = "MonsterAsp";
 
-    public const string MonsterAspDbUriEnvKey = "EDUCORE_MONSTERASP_DB_URI";
-    public const string MonsterAspMigrationsUriEnvKey = "EDUCORE_MONSTERASP_MIGRATIONS_URI";
-    public const string DockerDbUriEnvKey = "EDUCORE_DOCKER_DB_URI";
-    public const string DockerMigrationsUriEnvKey = "EDUCORE_DOCKER_MIGRATIONS_URI";
+    public const string MonsterAspDbUriEnvKey = "EDUCARE_MONSTERASP_DB_URI";
+    public const string MonsterAspMigrationsUriEnvKey = "EDUCARE_MONSTERASP_MIGRATIONS_URI";
+    public const string DockerDbUriEnvKey = "EDUCARE_DOCKER_DB_URI";
+    public const string DockerMigrationsUriEnvKey = "EDUCARE_DOCKER_MIGRATIONS_URI";
 
     public static string ResolveHostingMode(IConfiguration configuration, string? environmentName = null)
     {
@@ -199,12 +199,12 @@ public static class PostgresConnectionStringResolver
                 configuration[MonsterAspMigrationsUriEnvKey],
                 configuration.GetConnectionString("MonsterAspMigrations"),
                 configuration.GetConnectionString("Migrations"),
-                configuration["EDUCORE_MIGRATIONS_CONNECTION"])
+                configuration["EDUCARE_MIGRATIONS_CONNECTION"])
             : FirstNonEmpty(
                 configuration[DockerMigrationsUriEnvKey],
                 configuration.GetConnectionString("DockerMigrations"),
                 configuration.GetConnectionString("Migrations"),
-                configuration["EDUCORE_MIGRATIONS_CONNECTION"]);
+                configuration["EDUCARE_MIGRATIONS_CONNECTION"]);
 
         return string.IsNullOrWhiteSpace(raw) ? null : NormalizeToNpgsql(raw);
     }
@@ -214,7 +214,7 @@ public static class PostgresConnectionStringResolver
     /// <c>ConnectionStrings:Default</c> and <c>ConnectionStrings:Migrations</c> so all 15 modules
     /// and EF migrations work identically without code changes.
     /// </summary>
-    public static void ApplyEduCoreDatabaseConfiguration(
+    public static void ApplyEduCareDatabaseConfiguration(
         this IConfigurationBuilder configurationBuilder,
         IConfiguration currentConfiguration,
         string? environmentName = null)

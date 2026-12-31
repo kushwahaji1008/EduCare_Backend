@@ -9,11 +9,11 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Hosting;
 
-namespace EduCore.BuildingBlocks.Observability;
+namespace EduCare.BuildingBlocks.Observability;
 
 public static class RateLimitingExtensions
 {
-    public static IServiceCollection AddEduCoreRateLimiting(this IServiceCollection services, IHostEnvironment environment)
+    public static IServiceCollection AddEduCareRateLimiting(this IServiceCollection services, IHostEnvironment environment)
     {
         services.AddRateLimiter(options =>
         {
@@ -87,7 +87,7 @@ public static class RateLimitingExtensions
 
 public static class HealthCheckExtensions
 {
-    public static IServiceCollection AddEduCoreHealthChecks(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddEduCareHealthChecks(this IServiceCollection services, IConfiguration configuration)
     {
         var checks = services.AddHealthChecks()
             .AddCheck("self", () => HealthCheckResult.Healthy("API host running."), tags: ["live"]);
@@ -108,7 +108,7 @@ public static class HealthCheckExtensions
         return services;
     }
 
-    public static IEndpointRouteBuilder MapEduCoreHealthChecks(this IEndpointRouteBuilder app)
+    public static IEndpointRouteBuilder MapEduCareHealthChecks(this IEndpointRouteBuilder app)
     {
         app.MapHealthChecks("/health/live", new HealthCheckOptions
         {

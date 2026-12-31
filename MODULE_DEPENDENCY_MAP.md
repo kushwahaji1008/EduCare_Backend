@@ -1,4 +1,4 @@
-# EduCore — Module Dependency Map
+# EduCare — Module Dependency Map
 
 Strict **Modular Monolith with Host Composition** inside [`backend/`](backend/) where **every module is also a standalone runnable ASP.NET Core 10 service**.
 
@@ -8,8 +8,8 @@ Strict **Modular Monolith with Host Composition** inside [`backend/`](backend/) 
 3. `BuildingBlocks.Messaging`, `BuildingBlocks.Observability`, and `BuildingBlocks.Security` depend only on `Abstractions` + `Common`.
 4. `BuildingBlocks.Persistence` depends only on `Abstractions` + `Common` + `Messaging`.
 5. **All 15 Modules (`backend/Modules/*Service`)** depend **only** on `BuildingBlocks.*` (**zero** module-to-module `.csproj` references).
-6. **`backend/Host/EduCore.HostComposition`** wires all 15 modules, cross-module `Adapters/`, `DomainIntegrationEventHandlers/`, `Workers/`, REST endpoints, and SignalR hubs.
-7. **`backend/EduCore.Api`** (monolith HTTP host) and **`backend/Workers/EduCore.Worker`** (dedicated background worker) depend only on `HostComposition` + `Observability` + `Security`/`Persistence`.
+6. **`backend/Host/EduCare.HostComposition`** wires all 15 modules, cross-module `Adapters/`, `DomainIntegrationEventHandlers/`, `Workers/`, REST endpoints, and SignalR hubs.
+7. **`backend/EduCare.Api`** (monolith HTTP host) and **`backend/Workers/EduCare.Worker`** (dedicated background worker) depend only on `HostComposition` + `Observability` + `Security`/`Persistence`.
 
 ## Standalone Runnable Module Ports (for future independent hosting)
 
@@ -39,8 +39,8 @@ dotnet run --project backend/Modules/FinanceService/FinanceService.csproj
 
 ```mermaid
 flowchart TB
-  API["backend/EduCore.Api (Composed Host)"] --> HC["backend/Host/EduCore.HostComposition"]
-  WRK["backend/Workers/EduCore.Worker"] --> HC
+  API["backend/EduCare.Api (Composed Host)"] --> HC["backend/Host/EduCare.HostComposition"]
+  WRK["backend/Workers/EduCare.Worker"] --> HC
   HC --> M["15 Standalone Runnable Services (5101-5115, Zero cross-module refs)"]
   M --> BB["backend/BuildingBlocks (6 Core Projects)"]
 ```

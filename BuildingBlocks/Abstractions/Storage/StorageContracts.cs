@@ -1,4 +1,4 @@
-namespace EduCore.BuildingBlocks.Application.Storage;
+namespace EduCare.BuildingBlocks.Application.Storage;
 
 public sealed class StorageOptions
 {

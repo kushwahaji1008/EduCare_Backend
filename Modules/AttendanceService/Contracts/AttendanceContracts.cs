@@ -1,4 +1,4 @@
-namespace EduCore.Modules.Attendance.Contracts;
+namespace EduCare.Modules.Attendance.Contracts;
 
 public enum AttendanceSessionType
 {

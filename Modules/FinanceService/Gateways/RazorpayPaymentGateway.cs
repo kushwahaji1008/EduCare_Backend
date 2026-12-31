@@ -2,10 +2,10 @@ using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using EduCore.BuildingBlocks.Domain.Exceptions;
-using EduCore.Modules.Finance.Contracts;
+using EduCare.BuildingBlocks.Domain.Exceptions;
+using EduCare.Modules.Finance.Contracts;
 
-namespace EduCore.Modules.Finance.Gateways;
+namespace EduCare.Modules.Finance.Gateways;
 
 public sealed class RazorpayOptions
 {
@@ -88,6 +88,33 @@ public sealed class RazorpayPaymentGateway(RazorpayOptions options, HttpClient h
         byte[] expected = HMACSHA256.HashData(
             Encoding.UTF8.GetBytes(options.WebhookSecret),
             Encoding.UTF8.GetBytes(rawPayload));
+        string expectedHex = Convert.ToHexStringLower(expected);
+
+        return CryptographicOperations.FixedTimeEquals(
+            Encoding.ASCII.GetBytes(expectedHex),
+            Encoding.ASCII.GetBytes(providedSignature.Trim().ToLowerInvariant()));
+    }
+
+    public bool VerifyPaymentSignature(string providerOrderId, string providerPaymentId, string providedSignature)
+    {
+        if (string.IsNullOrWhiteSpace(options.KeySecret))
+        {
+            throw new ConfigurationMissingException(
+                "Razorpay:KeySecret",
+                "Razorpay payment verification requires 'Razorpay__KeySecret' in environment configuration.");
+        }
+
+        if (string.IsNullOrWhiteSpace(providerOrderId) ||
+            string.IsNullOrWhiteSpace(providerPaymentId) ||
+            string.IsNullOrWhiteSpace(providedSignature))
+        {
+            return false;
+        }
+
+        string payload = $"{providerOrderId.Trim()}|{providerPaymentId.Trim()}";
+        byte[] expected = HMACSHA256.HashData(
+            Encoding.UTF8.GetBytes(options.KeySecret),
+            Encoding.UTF8.GetBytes(payload));
         string expectedHex = Convert.ToHexStringLower(expected);
 
         return CryptographicOperations.FixedTimeEquals(

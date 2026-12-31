@@ -1,26 +1,26 @@
 # =============================================================================
-# EduCore Docker Compose — Modular Monolith (API + Worker + Web + PG + Redis)
+# EduCare Docker Compose — Modular Monolith (API + Worker + Web + PG + Redis)
 # Run from repo root: docker compose -f backend/docker/docker-compose.yml --env-file backend/docker/.env up --build
 # =============================================================================
-name: educore
+name: educare
 
 services:
   postgres:
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-educore}
+      POSTGRES_DB: ${POSTGRES_DB:-educare}
       POSTGRES_USER: ${POSTGRES_SUPERUSER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?Set POSTGRES_SUPERUSER_PASSWORD in .env}
-      EDUCORE_DB_OWNER_PASSWORD: ${EDUCORE_DB_OWNER_PASSWORD:?Set EDUCORE_DB_OWNER_PASSWORD in .env}
-      EDUCORE_DB_APP_PASSWORD: ${EDUCORE_DB_APP_PASSWORD:?Set EDUCORE_DB_APP_PASSWORD in .env}
-      EDUCORE_DB_READONLY_PASSWORD: ${EDUCORE_DB_READONLY_PASSWORD:-}
+      EDUCARE_DB_OWNER_PASSWORD: ${EDUCARE_DB_OWNER_PASSWORD:?Set EDUCARE_DB_OWNER_PASSWORD in .env}
+      EDUCARE_DB_APP_PASSWORD: ${EDUCARE_DB_APP_PASSWORD:?Set EDUCARE_DB_APP_PASSWORD in .env}
+      EDUCARE_DB_READONLY_PASSWORD: ${EDUCARE_DB_READONLY_PASSWORD:-}
       TZ: UTC
     volumes:
-      - educore_pgdata:/var/lib/postgresql/data
+      - educare_pgdata:/var/lib/postgresql/data
       - ../db/migrations/postgres/V001__foundation_and_rls.sql:/docker-entrypoint-initdb.d/01-roles.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_SUPERUSER:-postgres} -d ${POSTGRES_DB:-educore}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_SUPERUSER:-postgres} -d ${POSTGRES_DB:-educare}"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -34,7 +34,7 @@ services:
       redis-server --requirepass ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
       --appendonly yes --maxmemory 256mb --maxmemory-policy volatile-lru
     volumes:
-      - educore_redisdata:/data
+      - educare_redisdata:/data
     healthcheck:
       test: ["CMD-SHELL", "redis-cli -a \"$REDIS_PASSWORD\" ping | grep -q PONG"]
       interval: 5s
@@ -54,8 +54,8 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      ConnectionStrings__Migrations: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-educore};Username=educore_owner;Password=${EDUCORE_DB_OWNER_PASSWORD:?Set EDUCORE_DB_OWNER_PASSWORD in .env};Include Error Detail=false"
-      ConnectionStrings__Default: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-educore};Username=educore_app;Password=${EDUCORE_DB_APP_PASSWORD:?Set EDUCORE_DB_APP_PASSWORD in .env};Include Error Detail=false"
+      ConnectionStrings__Migrations: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-educare};Username=educare_owner;Password=${EDUCARE_DB_OWNER_PASSWORD:?Set EDUCARE_DB_OWNER_PASSWORD in .env};Include Error Detail=false"
+      ConnectionStrings__Default: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-educare};Username=educare_app;Password=${EDUCARE_DB_APP_PASSWORD:?Set EDUCARE_DB_APP_PASSWORD in .env};Include Error Detail=false"
       Redis__Enabled: "false"
     restart: "no"
     networks:
@@ -75,28 +75,28 @@ services:
         condition: service_completed_successfully
     environment:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
-      EDUCORE_HOSTING_MODE: Docker
+      EDUCARE_HOSTING_MODE: Docker
       Tenancy__AllowDedicatedTenantDatabases: "true"
-      EDUCORE_SERVICE_NAME: educore-api
-      EDUCORE_CORS_ALLOWED_ORIGINS: ${EDUCORE_CORS_ALLOWED_ORIGINS:-http://localhost:8080}
-      EDUCORE_PLATFORM_ADMIN_URL: ${EDUCORE_PLATFORM_ADMIN_URL:-http://127.0.0.1:5200}
-      ConnectionStrings__Default: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-educore};Username=educore_app;Password=${EDUCORE_DB_APP_PASSWORD:?Set EDUCORE_DB_APP_PASSWORD in .env};Include Error Detail=false"
+      EDUCARE_SERVICE_NAME: educare-api
+      EDUCARE_CORS_ALLOWED_ORIGINS: ${EDUCARE_CORS_ALLOWED_ORIGINS:-http://localhost:8080}
+      EDUCARE_PLATFORM_ADMIN_URL: ${EDUCARE_PLATFORM_ADMIN_URL:-http://127.0.0.1:5200}
+      ConnectionStrings__Default: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-educare};Username=educare_app;Password=${EDUCARE_DB_APP_PASSWORD:?Set EDUCARE_DB_APP_PASSWORD in .env};Include Error Detail=false"
       ConnectionStrings__ClusterAdmin: "Host=postgres;Port=5432;Database=postgres;Username=${POSTGRES_SUPERUSER:-postgres};Password=${POSTGRES_SUPERUSER_PASSWORD:?Set POSTGRES_SUPERUSER_PASSWORD in .env};Pooling=false;Timeout=30"
       Outbox__Enabled: "false"
       Spa__ServeFromWwwroot: "false"
       DataProtection__PersistInPostgres: "true"
       Redis__Enabled: "true"
       Redis__ConnectionString: "redis:6379,password=${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env},abortConnect=false"
-      Redis__KeyPrefix: ${Redis__KeyPrefix:-educore:}
+      Redis__KeyPrefix: ${Redis__KeyPrefix:-educare:}
       StorageTickets__SigningSecret: ${StorageTickets__SigningSecret:-}
       Smtp__Host: ${Smtp__Host:-}
       Smtp__Port: ${Smtp__Port:-587}
       Smtp__Username: ${Smtp__Username:-}
       Smtp__Password: ${Smtp__Password:-}
       Smtp__FromAddress: ${Smtp__FromAddress:-}
-      Smtp__FromName: ${Smtp__FromName:-EduCore}
+      Smtp__FromName: ${Smtp__FromName:-EduCare}
       Smtp__UseTls: ${Smtp__UseTls:-true}
-      EDUCORE_PUBLIC_WEB_URL: ${EDUCORE_PUBLIC_WEB_URL:-http://127.0.0.1:8080}
+      EDUCARE_PUBLIC_WEB_URL: ${EDUCARE_PUBLIC_WEB_URL:-http://127.0.0.1:8080}
       Observability__OtlpEndpoint: ${Observability__OtlpEndpoint:-}
     read_only: true
     tmpfs: [/tmp]
@@ -117,8 +117,8 @@ services:
         condition: service_completed_successfully
     environment:
       DOTNET_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
-      EDUCORE_SERVICE_NAME: educore-worker
-      ConnectionStrings__Default: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-educore};Username=educore_app;Password=${EDUCORE_DB_APP_PASSWORD:?Set EDUCORE_DB_APP_PASSWORD in .env};Include Error Detail=false"
+      EDUCARE_SERVICE_NAME: educare-worker
+      ConnectionStrings__Default: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-educare};Username=educare_app;Password=${EDUCARE_DB_APP_PASSWORD:?Set EDUCARE_DB_APP_PASSWORD in .env};Include Error Detail=false"
       Redis__Enabled: "true"
       Redis__ConnectionString: "redis:6379,password=${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env},abortConnect=false"
       Outbox__Enabled: "true"
@@ -153,7 +153,7 @@ services:
         condition: service_healthy
     environment:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
-      EduCoreApi__BaseUrl: "http://api:8080"
+      EduCareApi__BaseUrl: "http://api:8080"
       HOME: /tmp
     ports:
       - "127.0.0.1:5200:8081"
@@ -171,7 +171,7 @@ services:
     volumes:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
-      - educore_promdata:/prometheus
+      - educare_promdata:/prometheus
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
       - "--storage.tsdb.path=/prometheus"
@@ -190,17 +190,17 @@ services:
     volumes:
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
-      - educore_grafanadata:/var/lib/grafana
+      - educare_grafanadata:/var/lib/grafana
     ports:
       - "127.0.0.1:3000:3000"
     security_opt: ["no-new-privileges:true"]
     networks: [edge_net, data_net]
 
 volumes:
-  educore_pgdata:
-  educore_redisdata:
-  educore_promdata:
-  educore_grafanadata:
+  educare_pgdata:
+  educare_redisdata:
+  educare_promdata:
+  educare_grafanadata:
 
 networks:
   edge_net:

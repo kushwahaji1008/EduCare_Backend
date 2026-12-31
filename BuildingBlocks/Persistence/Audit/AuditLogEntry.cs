@@ -1,13 +1,13 @@
-using EduCore.BuildingBlocks.Application.Audit;
-using EduCore.BuildingBlocks.Domain.Abstractions;
+using EduCare.BuildingBlocks.Application.Audit;
+using EduCare.BuildingBlocks.Domain.Abstractions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace EduCore.BuildingBlocks.Infrastructure.Persistence.Audit;
+namespace EduCare.BuildingBlocks.Infrastructure.Persistence.Audit;
 
 /// <summary>
 /// Append-only audit log entry (SEC-AUD-001, SRS §14).
-/// UPDATE/DELETE/TRUNCATE privileges are explicitly revoked from educore_app at DB level.
+/// UPDATE/DELETE/TRUNCATE privileges are explicitly revoked from educare_app at DB level.
 /// </summary>
 public sealed class AuditLogEntry
 {

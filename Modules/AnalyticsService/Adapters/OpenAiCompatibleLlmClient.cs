@@ -1,10 +1,10 @@
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
-using EduCore.BuildingBlocks.Domain.Exceptions;
-using EduCore.Modules.Automation.Contracts;
+using EduCare.BuildingBlocks.Domain.Exceptions;
+using EduCare.Modules.Automation.Contracts;
 
-namespace EduCore.Modules.Automation.Adapters;
+namespace EduCare.Modules.Automation.Adapters;
 
 public sealed class AiProviderOptions
 {

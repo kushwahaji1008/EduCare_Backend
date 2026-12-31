@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace EduCore.BuildingBlocks.Common.Pdf;
+namespace EduCare.BuildingBlocks.Common.Pdf;
 
 /// <summary>
 /// Minimal zero-dependency PDF 1.4 single-page text document generator for real binary

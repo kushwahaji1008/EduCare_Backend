@@ -1,10 +1,10 @@
-using EduCore.BuildingBlocks.Security;
-using EduCore.Modules.Identity.Models;
-using EduCore.Modules.Identity.Services;
+using EduCare.BuildingBlocks.Security;
+using EduCare.Modules.Identity.Models;
+using EduCare.Modules.Identity.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
-namespace EduCore.Modules.Identity.Controllers.V1;
+namespace EduCare.Modules.Identity.Controllers.V1;
 
 [ApiController]
 [Route("")]
@@ -59,6 +59,11 @@ public sealed class IamController([FromServices] IamAppService service) : Contro
     [HttpGet("/api/v1/permissions")]
     public async Task<IResult> ListPermissionsAsync(CancellationToken cancellationToken)
         => (await service.ListPermissionsAsync(cancellationToken)).ToHttpResult(HttpContext);
+
+    [HttpGet("/api/v1/iam/permissions/grouped")]
+    [HttpGet("/api/v1/permissions/grouped")]
+    public async Task<IResult> ListPermissionsGroupedAsync(CancellationToken cancellationToken)
+        => (await service.ListPermissionsGroupedAsync(cancellationToken)).ToHttpResult(HttpContext);
 
     [HttpPost("/api/v1/iam/roles")]
     [HttpPost("/api/v1/roles")]

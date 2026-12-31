@@ -1,25 +1,25 @@
-using EduCore.BuildingBlocks.Infrastructure.Observability;
-using EduCore.BuildingBlocks.Messaging;
-using EduCore.BuildingBlocks.Observability;
-using EduCore.BuildingBlocks.Persistence;
-using EduCore.BuildingBlocks.Security;
-using EduCore.Modules.Automation;
+using EduCare.BuildingBlocks.Infrastructure.Observability;
+using EduCare.BuildingBlocks.Messaging;
+using EduCare.BuildingBlocks.Observability;
+using EduCare.BuildingBlocks.Persistence;
+using EduCare.BuildingBlocks.Security;
+using EduCare.Modules.Automation;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.Configuration["EDUCORE_SERVICE_NAME"] ??= "educore-analytics";
-builder.Host.UseEduCoreSerilog();
-builder.Services.AddEduCoreOpenTelemetry(builder.Configuration);
-builder.Services.AddEduCoreMessaging();
-builder.Services.AddEduCoreSecurity();
-builder.Services.AddEduCorePersistence(builder.Configuration);
+builder.Configuration["EDUCARE_SERVICE_NAME"] ??= "educare-analytics";
+builder.Host.UseEduCareSerilog();
+builder.Services.AddEduCareOpenTelemetry(builder.Configuration);
+builder.Services.AddEduCareMessaging();
+builder.Services.AddEduCareSecurity();
+builder.Services.AddEduCarePersistence(builder.Configuration);
 builder.Services.AddAutomationModule(builder.Configuration);
 
-builder.Services.AddEduCoreRateLimiting(builder.Environment);
-builder.Services.AddEduCoreHealthChecks(builder.Configuration);
+builder.Services.AddEduCareRateLimiting(builder.Environment);
+builder.Services.AddEduCareHealthChecks(builder.Configuration);
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
-builder.Services.AddControllers(o => o.Filters.Add<EduCoreHttpResultFilter>());
+builder.Services.AddControllers(o => o.Filters.Add<EduCareHttpResultFilter>());
 
 var app = builder.Build();
 app.UseExceptionHandler();
@@ -27,7 +27,7 @@ app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseSerilogRequestLogging();
 app.UseRateLimiter();
-app.MapEduCoreHealthChecks();
+app.MapEduCareHealthChecks();
 app.MapControllers();
 app.MapGet("/api/v1/analytics/service-info", () => Results.Ok(new
 {

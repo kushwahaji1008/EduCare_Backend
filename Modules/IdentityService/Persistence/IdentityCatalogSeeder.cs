@@ -1,9 +1,9 @@
-using EduCore.BuildingBlocks.Abstractions.Security;
-using EduCore.Modules.Identity.Contracts;
-using EduCore.Modules.Identity.Domain;
+using EduCare.BuildingBlocks.Abstractions.Security;
+using EduCare.Modules.Identity.Contracts;
+using EduCare.Modules.Identity.Domain;
 using Microsoft.EntityFrameworkCore;
 
-namespace EduCore.Modules.Identity.Persistence;
+namespace EduCare.Modules.Identity.Persistence;
 
 /// <summary>
 /// Idempotently seeds least-privilege permissions and system role templates matching SRS §3.
@@ -18,7 +18,7 @@ public static class IdentityCatalogSeeder
         await strategy.ExecuteAsync(async () =>
         {
             await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
-            // System role seeding runs strictly as educore_owner inside a transaction-local platform scope (SEC-TEN-002).
+            // System role seeding runs strictly as educare_owner inside a transaction-local platform scope (SEC-TEN-002).
             await db.Database.ExecuteSqlRawAsync("SELECT set_config('app.platform_scope', 'true', true);", cancellationToken);
 
             // Remap legacy 7-role platform codes to the canonical 8 SaaS control-plane roles (idempotent).

@@ -1,11 +1,11 @@
 using System.Globalization;
-using EduCore.BuildingBlocks.Domain.Exceptions;
+using EduCare.BuildingBlocks.Domain.Exceptions;
 
-namespace EduCore.BuildingBlocks.Domain.Primitives;
+namespace EduCare.BuildingBlocks.Domain.Primitives;
 
 /// <summary>
 /// Fixed-precision monetary value object backed strictly by decimal (PostgreSQL numeric(19,4)).
-/// Floating-point types (float/double) are strictly prohibited for money across EduCore.
+/// Floating-point types (float/double) are strictly prohibited for money across EduCare.
 /// </summary>
 public readonly record struct Money
 {

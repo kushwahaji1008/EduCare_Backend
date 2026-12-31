@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <RootNamespace>EduCore.BuildingBlocks.Messaging</RootNamespace>
+    <RootNamespace>EduCare.BuildingBlocks.Messaging</RootNamespace>
     <AssemblyName>BuildingBlocks.Messaging</AssemblyName>
   </PropertyGroup>
   <ItemGroup>

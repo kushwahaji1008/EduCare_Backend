@@ -1,13 +1,13 @@
-using EduCore.BuildingBlocks.Abstractions.Security;
-using EduCore.BuildingBlocks.Application.Security;
-using EduCore.BuildingBlocks.Infrastructure.Security;
+using EduCare.BuildingBlocks.Abstractions.Security;
+using EduCare.BuildingBlocks.Application.Security;
+using EduCare.BuildingBlocks.Infrastructure.Security;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace EduCore.BuildingBlocks.Security;
+namespace EduCare.BuildingBlocks.Security;
 
 public static class SecurityServiceCollectionExtensions
 {
-    public static IServiceCollection AddEduCoreSecurity(this IServiceCollection services)
+    public static IServiceCollection AddEduCareSecurity(this IServiceCollection services)
     {
         services.AddDataProtection();
         services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();

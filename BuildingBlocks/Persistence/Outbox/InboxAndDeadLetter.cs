@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace EduCore.BuildingBlocks.Infrastructure.Persistence.Outbox;
+namespace EduCare.BuildingBlocks.Infrastructure.Persistence.Outbox;
 
 /// <summary>
 /// Durable idempotent Inbox record preventing duplicate processing of integration events (SRS §14).

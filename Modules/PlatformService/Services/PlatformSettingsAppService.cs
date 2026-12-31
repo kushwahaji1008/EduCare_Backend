@@ -1,34 +1,40 @@
 using Microsoft.AspNetCore.Http;
 
-using EduCore.BuildingBlocks.Abstractions.Ports;
+using EduCare.BuildingBlocks.Abstractions.Ports;
 
-using EduCore.BuildingBlocks.Security;
+using EduCare.BuildingBlocks.Security;
 
-using EduCore.BuildingBlocks.Application.Security;
+using EduCare.BuildingBlocks.Application.Security;
 
-using EduCore.BuildingBlocks.Domain.Abstractions;
+using EduCare.BuildingBlocks.Domain.Abstractions;
 
-using EduCore.BuildingBlocks.Abstractions.Security;
+using EduCare.BuildingBlocks.Abstractions.Security;
 
-using EduCore.Modules.Platform.Domain;
+using EduCare.Modules.Platform.Domain;
 
-using EduCore.Modules.Platform.Persistence;
+using EduCare.Modules.Platform.Persistence;
 
 using Microsoft.EntityFrameworkCore;
 
-using EduCore.BuildingBlocks.Application.Results;
+using EduCare.BuildingBlocks.Application.Caching;
+using EduCare.BuildingBlocks.Application.Results;
+using EduCare.Modules.Platform.Models;
+using Microsoft.Extensions.DependencyInjection;
 
-using EduCore.Modules.Platform.Models;
+namespace EduCare.Modules.Platform.Services;
 
-
-
-namespace EduCore.Modules.Platform.Services;
-
-
-
-public sealed class PlatformSettingsAppService(IAuthorizationPolicyContext authz, PlatformDbContext db, ITokenGenerator tokenGenerator, IAuditEventRecorder audit, IClock clock)
-
+public sealed class PlatformSettingsAppService(
+    IAuthorizationPolicyContext authz,
+    PlatformDbContext db,
+    ITokenGenerator tokenGenerator,
+    IAuditEventRecorder audit,
+    IClock clock,
+    DnsTxtLookupClient dnsClient,
+    IServiceProvider serviceProvider)
 {
+    private static readonly TimeSpan DomainCacheTtl = TimeSpan.FromMinutes(10);
+    private static string SettingsCacheKey(Guid tenantId) => $"tenant:{tenantId:D}:settings";
+    private static string DomainCacheKey(string hostname) => $"domain:{hostname.Trim().ToLowerInvariant()}";
 
 
     private static (AuthenticatedSessionSnapshot? Session, ServiceOutcome? Error) CheckAuthenticated(IAuthorizationPolicyContext ctx, bool allowDuringMfaSetup = false)
@@ -62,7 +68,7 @@ public sealed class PlatformSettingsAppService(IAuthorizationPolicyContext authz
         var items = await db.TenantDomains.AsNoTracking()
             .Where(d => d.TenantId == tenantId)
             .OrderByDescending(d => d.IsPrimary)
-            .Select(d => new { d.Id, d.Hostname, d.Status, d.IsPrimary, d.CreatedAtUtc, d.VerifiedAtUtc })
+            .Select(d => new { d.Id, d.Hostname, d.Status, d.IsPrimary, d.CreatedAtUtc, d.VerifiedAtUtc, d.LastCheckedAtUtc, d.VerificationError })
             .ToListAsync(ct);
         return ServiceOutcome.Ok(items);
     }
@@ -77,13 +83,13 @@ public sealed class PlatformSettingsAppService(IAuthorizationPolicyContext authz
         if (authErr is not null || session is null) { return authErr!; }
 
         string host = (request.Hostname ?? string.Empty).Trim().ToLowerInvariant();
-        if (host.Length < 4 || !host.Contains('.', StringComparison.Ordinal) || host.Contains('/', StringComparison.Ordinal))
+        if (!PlatformLifecycleRules.IsValidHostname(host))
         {
-            return ServiceOutcome.Fail( 400, "INVALID_DOMAIN", "Invalid domain", "Provide a valid DNS hostname without protocol or path.");
+            return ServiceOutcome.Fail( 400, "INVALID_DOMAIN", "Invalid domain", "Provide a valid DNS hostname without protocol or path (e.g. portal.school.edu.in).");
         }
 
         Guid tenantId = session.ActiveTenantId!.Value;
-        string dnsTxtToken = "educore-verify=" + tokenGenerator.GenerateOpaqueToken(18);
+        string dnsTxtToken = "educare-verify=" + tokenGenerator.GenerateOpaqueToken(18);
         var domain = new TenantDomain
         {
             TenantId = tenantId,
@@ -97,7 +103,7 @@ public sealed class PlatformSettingsAppService(IAuthorizationPolicyContext authz
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         if (await db.TenantDomains.AnyAsync(d => d.Hostname == host, ct))
         {
-            return ServiceOutcome.Fail( 409, "DOMAIN_TAKEN", "Duplicate domain", "Hostname is already registered.");
+            return ServiceOutcome.Fail( 409, "DOMAIN_ALREADY_CLAIMED", "Duplicate domain", "Hostname is already claimed by an institution.");
         }
 
         db.TenantDomains.Add(domain);
@@ -107,7 +113,110 @@ public sealed class PlatformSettingsAppService(IAuthorizationPolicyContext authz
         await audit.RecordAsync(tenantId, null, session.UserId, "user", "tenant.domain_added", "tenant_domain",
             domain.Id.ToString("D"), "succeeded", host, correlationId, null, cancellationToken: ct);
 
-        return ServiceOutcome.Created("/api/v1/tenant/domains", new { domain.Id, domain.Hostname, domain.Status, dnsTxtRecord = dnsTxtToken });
+        return ServiceOutcome.Created("/api/v1/tenant/domains", new
+        {
+            domain.Id,
+            domain.Hostname,
+            domain.Status,
+            dnsTxtRecord = dnsTxtToken,
+            txtRecordHost = $"_educare-verify.{host}"
+        });
+    }
+
+    public async Task<ServiceOutcome> VerifyDomainAsync(Guid domainId, string correlationId, CancellationToken ct)
+    {
+        var (session, authErr) = CheckPermission(authz, PermissionCodes.TenantSettingsWrite, requireTenantScope: true, requirePlatformScope: false);
+        if (authErr is not null || session is null) { return authErr!; }
+
+        Guid tenantId = session.ActiveTenantId!.Value;
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var domain = await db.TenantDomains.FirstOrDefaultAsync(d => d.TenantId == tenantId && d.Id == domainId, ct);
+        if (domain is null)
+        {
+            return ServiceOutcome.Fail(404, "DOMAIN_NOT_FOUND", "Not found", "Custom domain not found.");
+        }
+
+        // Real RFC-1035 DNS TXT query — checks both _educare-verify.<host> and <host>.
+        var (verifyHostRecords, verifyErr) = await dnsClient.LookupTxtAsync($"_educare-verify.{domain.Hostname}", ct);
+        var (rootRecords, rootErr) = await dnsClient.LookupTxtAsync(domain.Hostname, ct);
+        var allRecords = verifyHostRecords.Concat(rootRecords).ToList();
+
+        bool matched = allRecords.Any(record =>
+            string.Equals(tokenGenerator.HashTokenSha256(record.Trim()), domain.VerificationTokenHash, StringComparison.Ordinal));
+
+        DateTimeOffset now = clock.UtcNow;
+        domain.LastCheckedAtUtc = now;
+
+        if (matched)
+        {
+            domain.Status = "Verified";
+            domain.VerifiedAtUtc = now;
+            domain.VerificationError = null;
+        }
+        else
+        {
+            domain.VerificationError = allRecords.Count == 0 && (verifyErr is not null || rootErr is not null)
+                ? (verifyErr ?? rootErr)
+                : $"No matching TXT record found at _educare-verify.{domain.Hostname} or {domain.Hostname}.";
+        }
+
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+
+        var cache = serviceProvider.GetService<IDistributedCacheService>();
+        if (cache is not null)
+        {
+            if (matched)
+            {
+                await cache.SetAsync(DomainCacheKey(domain.Hostname), tenantId, DomainCacheTtl, ct);
+            }
+            else
+            {
+                await cache.RemoveAsync(DomainCacheKey(domain.Hostname), ct);
+            }
+        }
+
+        await audit.RecordAsync(tenantId, null, session.UserId, "user",
+            matched ? "tenant.domain_verified" : "tenant.domain_verification_pending",
+            "tenant_domain", domain.Id.ToString("D"), matched ? "succeeded" : "failed",
+            domain.VerificationError ?? domain.Hostname, correlationId, null, cancellationToken: ct);
+
+        if (!matched)
+        {
+            return ServiceOutcome.Fail(409, "VERIFICATION_PENDING", "DNS TXT record not verified", domain.VerificationError!);
+        }
+
+        return ServiceOutcome.Ok(new { domain.Id, domain.Hostname, domain.Status, domain.VerifiedAtUtc, domain.LastCheckedAtUtc });
+    }
+
+    public async Task<ServiceOutcome> DeleteDomainAsync(Guid domainId, string correlationId, CancellationToken ct)
+    {
+        var (session, authErr) = CheckPermission(authz, PermissionCodes.TenantSettingsWrite, requireTenantScope: true, requirePlatformScope: false);
+        if (authErr is not null || session is null) { return authErr!; }
+
+        Guid tenantId = session.ActiveTenantId!.Value;
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var domain = await db.TenantDomains.FirstOrDefaultAsync(d => d.TenantId == tenantId && d.Id == domainId, ct);
+        if (domain is null)
+        {
+            return ServiceOutcome.Fail(404, "DOMAIN_NOT_FOUND", "Not found", "Custom domain not found.");
+        }
+
+        string host = domain.Hostname;
+        db.TenantDomains.Remove(domain);
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+
+        var cache = serviceProvider.GetService<IDistributedCacheService>();
+        if (cache is not null)
+        {
+            await cache.RemoveAsync(DomainCacheKey(host), ct);
+        }
+
+        await audit.RecordAsync(tenantId, null, session.UserId, "user", "tenant.domain_deleted",
+            "tenant_domain", domainId.ToString("D"), "succeeded", host, correlationId, null, cancellationToken: ct);
+
+        return ServiceOutcome.Ok(new { deleted = true, hostname = host });
     }
 
 
@@ -138,12 +247,20 @@ public sealed class PlatformSettingsAppService(IAuthorizationPolicyContext authz
         if (authErr is not null || session is null) { return authErr!; }
 
         Guid tenantId = session.ActiveTenantId!.Value;
+        string category = string.IsNullOrWhiteSpace(request.Category) ? "Public" : request.Category.Trim();
+        if (!PlatformLifecycleRules.ValidHolidayCategories.Contains(category, StringComparer.OrdinalIgnoreCase))
+        {
+            return ServiceOutcome.Fail(400, "INVALID_HOLIDAY_CATEGORY", "Invalid category", $"Allowed categories: {string.Join(", ", PlatformLifecycleRules.ValidHolidayCategories)}.");
+        }
+
+        string canonicalCategory = PlatformLifecycleRules.ValidHolidayCategories.First(c => string.Equals(c, category, StringComparison.OrdinalIgnoreCase));
         var holiday = new InstitutionHoliday
         {
             TenantId = tenantId,
             BranchId = request.BranchId,
             Name = request.Name.Trim(),
             Date = request.Date,
+            Category = canonicalCategory,
             IsOptional = request.IsOptional,
             Description = request.Description?.Trim(),
             CreatedAtUtc = clock.UtcNow
@@ -153,6 +270,12 @@ public sealed class PlatformSettingsAppService(IAuthorizationPolicyContext authz
         db.InstitutionHolidays.Add(holiday);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
+
+        var cache = serviceProvider.GetService<IDistributedCacheService>();
+        if (cache is not null)
+        {
+            await cache.RemoveAsync(SettingsCacheKey(tenantId), ct);
+        }
 
         return ServiceOutcome.Created("/api/v1/tenant/holidays", holiday);
     }
@@ -177,6 +300,13 @@ public sealed class PlatformSettingsAppService(IAuthorizationPolicyContext authz
         db.InstitutionHolidays.Remove(holiday);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
+
+        var cache = serviceProvider.GetService<IDistributedCacheService>();
+        if (cache is not null)
+        {
+            await cache.RemoveAsync(SettingsCacheKey(tenantId), ct);
+        }
+
         return ServiceOutcome.Ok(new { deleted = true });
     }
 

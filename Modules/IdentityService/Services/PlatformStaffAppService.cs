@@ -1,19 +1,19 @@
 using System.Net;
 using System.Text.Json;
-using EduCore.BuildingBlocks.Abstractions.Ports;
-using EduCore.BuildingBlocks.Abstractions.Security;
-using EduCore.BuildingBlocks.Application.Messaging;
-using EduCore.BuildingBlocks.Application.Results;
-using EduCore.BuildingBlocks.Application.Security;
-using EduCore.BuildingBlocks.Domain.Abstractions;
-using EduCore.BuildingBlocks.Security;
-using EduCore.Modules.Identity.Domain;
-using EduCore.Modules.Identity.Models;
-using EduCore.Modules.Identity.Persistence;
+using EduCare.BuildingBlocks.Abstractions.Ports;
+using EduCare.BuildingBlocks.Abstractions.Security;
+using EduCare.BuildingBlocks.Application.Messaging;
+using EduCare.BuildingBlocks.Application.Results;
+using EduCare.BuildingBlocks.Application.Security;
+using EduCare.BuildingBlocks.Domain.Abstractions;
+using EduCare.BuildingBlocks.Security;
+using EduCare.Modules.Identity.Domain;
+using EduCare.Modules.Identity.Models;
+using EduCare.Modules.Identity.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 
-namespace EduCore.Modules.Identity.Services;
+namespace EduCare.Modules.Identity.Services;
 
 /// <summary>
 /// Manages global SaaS control-plane staff across the 8 platform roles:
@@ -188,14 +188,14 @@ public sealed class PlatformStaffAppService(
             UpdatedAtUtc = now
         };
 
-        string adminPortalUrl = (configuration["EDUCORE_PLATFORM_ADMIN_URL"] ?? "http://127.0.0.1:5200").TrimEnd('/');
+        string adminPortalUrl = (configuration["EDUCARE_PLATFORM_ADMIN_URL"] ?? "http://127.0.0.1:5200").TrimEnd('/');
         await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
         db.Users.Add(user);
         await db.SaveChangesAsync(cancellationToken);
 
         await emailSender.SendAsync(new EmailMessage(
             user.Email,
-            "Your EduCore SaaS Platform Admin Account",
+            "Your EduCare SaaS Platform Admin Account",
             $"<p>Hello {WebUtility.HtmlEncode(user.FullName)},</p><p>A SaaS Platform staff account has been created for you with role <strong>{WebUtility.HtmlEncode(canonicalRole)}</strong>.</p><p><strong>Portal URL:</strong> <a href=\"{WebUtility.HtmlEncode(adminPortalUrl)}\">{WebUtility.HtmlEncode(adminPortalUrl)}</a><br/><strong>Username:</strong> <code>{WebUtility.HtmlEncode(user.Email)}</code><br/><strong>Temporary Password:</strong> <code>{WebUtility.HtmlEncode(temporaryPassword)}</code></p><p>You must change your password and enroll TOTP MFA on first sign-in.</p>",
             $"Hello {user.FullName},\nYour SaaS Platform staff account ({canonicalRole}) is ready.\nPortal URL: {adminPortalUrl}\nUsername: {user.Email}\nTemporary Password: {temporaryPassword}\nYou must change your password and enroll TOTP MFA on first sign-in.",
             null,

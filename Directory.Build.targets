@@ -2,7 +2,7 @@
   <PropertyGroup Condition="'$(IsTestProject)' == 'true'">
     <NoWarn>$(NoWarn);CA1707</NoWarn>
   </PropertyGroup>
-  <!-- Avoid NETSDK1152 when composed hosts (EduCore.Api / EduCore.Worker) publish all 15 standalone Sdk.Web modules -->
+  <!-- Avoid NETSDK1152 when composed hosts (EduCare.Api / EduCare.Worker) publish all 15 standalone Sdk.Web modules -->
   <ItemGroup Condition="$([System.String]::Copy('$(MSBuildProjectDirectory)').Replace('\', '/').Contains('/Modules/')) and '$(StandaloneModulePublish)' != 'true'">
     <Content Update="appsettings*.json" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
   </ItemGroup>

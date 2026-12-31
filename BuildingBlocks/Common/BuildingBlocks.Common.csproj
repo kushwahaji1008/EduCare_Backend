@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <RootNamespace>EduCore.BuildingBlocks.Common</RootNamespace>
+    <RootNamespace>EduCare.BuildingBlocks.Common</RootNamespace>
     <AssemblyName>BuildingBlocks.Common</AssemblyName>
   </PropertyGroup>
   <ItemGroup>

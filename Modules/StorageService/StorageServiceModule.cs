@@ -1,13 +1,16 @@
 using System.Security.Cryptography;
 using System.Text;
-using EduCore.BuildingBlocks.Application.Storage;
-using EduCore.BuildingBlocks.Domain.Abstractions;
-using EduCore.BuildingBlocks.Infrastructure.Storage;
-using EduCore.Modules.Storage.Contracts;
+using EduCare.BuildingBlocks.Application.Storage;
+using EduCare.BuildingBlocks.Domain.Abstractions;
+using EduCare.BuildingBlocks.Infrastructure.Persistence;
+using EduCare.BuildingBlocks.Infrastructure.Storage;
+using EduCare.Modules.Storage.Contracts;
+using EduCare.Modules.Storage.Persistence;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace EduCore.Modules.Storage;
+namespace EduCare.Modules.Storage;
 
 /// <summary>
 /// HMAC-SHA256 signed, expiring, tenant-bound download ticket service (SEC-FILE-002, ACC-011).
@@ -18,8 +21,10 @@ public sealed class SignedDownloadTicketService(StorageTicketOptions options, IC
     public ExpiringDownloadTicket IssueTicket(Guid tenantId, Guid actorUserId, string objectKey, string fileName, TimeSpan? ttl = null)
     {
         EnsureConfigured();
-        string expectedPrefix = $"tenants/{tenantId:D}/";
-        if (!objectKey.StartsWith(expectedPrefix, StringComparison.Ordinal))
+        bool allowedPrefix = objectKey.StartsWith($"tenants/{tenantId:D}/", StringComparison.Ordinal)
+            || objectKey.StartsWith($"tenants/{tenantId:N}/", StringComparison.Ordinal)
+            || objectKey.StartsWith($"vault/tenants/{tenantId:D}/", StringComparison.Ordinal);
+        if (!allowedPrefix)
         {
             throw new UnauthorizedAccessException("Storage object key does not belong to the active tenant.");
         }
@@ -66,14 +71,16 @@ public sealed class SignedDownloadTicketService(StorageTicketOptions options, IC
 
         objectKey = fields[2];
         fileName = fields[3];
-        return objectKey.StartsWith($"tenants/{expectedTenantId:D}/", StringComparison.Ordinal);
+        return objectKey.StartsWith($"tenants/{expectedTenantId:D}/", StringComparison.Ordinal)
+            || objectKey.StartsWith($"tenants/{expectedTenantId:N}/", StringComparison.Ordinal)
+            || objectKey.StartsWith($"vault/tenants/{expectedTenantId:D}/", StringComparison.Ordinal);
     }
 
     private void EnsureConfigured()
     {
         if (string.IsNullOrWhiteSpace(options.SigningSecret) || options.SigningSecret.Length < 16)
         {
-            throw new EduCore.BuildingBlocks.Domain.Exceptions.ConfigurationMissingException(
+            throw new EduCare.BuildingBlocks.Domain.Exceptions.ConfigurationMissingException(
                 StorageTicketOptions.SectionName,
                 "Download ticket signing requires 'StorageTickets__SigningSecret' (min 16 chars) in environment configuration.");
         }
@@ -96,6 +103,24 @@ public static class StorageServiceModule
 {
     public static IServiceCollection AddStorageService(this IServiceCollection services, IConfiguration configuration)
     {
+        string? connectionString = configuration.GetConnectionString("Default");
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            throw new InvalidOperationException(
+                "Missing required connection string 'ConnectionStrings:Default' (env: ConnectionStrings__Default).");
+        }
+
+        services.AddDbContext<StorageDbContext>((sp, options) =>
+        {
+            options
+                .UseNpgsql(connectionString, npgsql =>
+                {
+                    npgsql.MigrationsHistoryTable("__ef_migrations_storage", "public");
+                })
+                .UseSnakeCaseNamingConvention()
+                .AddInterceptors(sp.GetRequiredService<TenantRlsInterceptor>());
+        });
+
         var storageOptions = new StorageOptions();
         configuration.GetSection(StorageOptions.SectionName).Bind(storageOptions);
         services.AddSingleton(storageOptions);
@@ -110,7 +135,9 @@ public static class StorageServiceModule
         configuration.GetSection(StorageTicketOptions.SectionName).Bind(ticketOptions);
         services.AddSingleton(ticketOptions);
         services.AddSingleton<IDownloadTicketService, SignedDownloadTicketService>();
-        services.AddScoped<EduCore.Modules.Storage.Services.FileDownloadService>();
+        services.AddScoped<EduCare.Modules.Storage.Services.FileDownloadService>();
+        services.AddScoped<EduCare.Modules.Storage.Services.StorageQuotaService>();
+        services.AddScoped<EduCare.Modules.Storage.Services.FileVaultAppService>();
 
         return services;
     }

@@ -1,10 +1,10 @@
 using System.Text.Json;
-using EduCore.BuildingBlocks.Application.Messaging;
-using EduCore.BuildingBlocks.Domain.Abstractions;
-using EduCore.Modules.Platform.Domain;
-using EduCore.Modules.Platform.Persistence;
+using EduCare.BuildingBlocks.Application.Messaging;
+using EduCare.BuildingBlocks.Domain.Abstractions;
+using EduCare.Modules.Platform.Domain;
+using EduCare.Modules.Platform.Persistence;
 
-namespace EduCore.Modules.Platform.Models;
+namespace EduCare.Modules.Platform.Models;
 
 public sealed record UpdateTenantSettingsRequest(
     string BrandingDisplayName,
@@ -14,7 +14,12 @@ public sealed record UpdateTenantSettingsRequest(
     string? SupportPhone,
     int WorkingDaysMask,
     int AcademicYearStartMonth,
-    string DateFormat);
+    string DateFormat,
+    string? GstNumber = null,
+    string? PrimaryColorHex = null,
+    int? AttendanceThresholdPercent = null,
+    int? LateFeeGraceDays = null,
+    string? LogoObjectKey = null);
 
 public sealed record CreateBranchRequest(string Code, string Name, string? AddressLine, string? City, string? State, string TimezoneId);
 
@@ -24,4 +29,4 @@ public sealed record SetBranchStatusRequest(bool IsActive);
 
 public sealed record CreateInvitationRequest(string Email, string RoleCode, Guid? BranchId);
 
-public sealed record RequestOffboardingRequest(string Reason);
+public sealed record RequestOffboardingRequest(string Reason, string? ConfirmInstitutionName = null);

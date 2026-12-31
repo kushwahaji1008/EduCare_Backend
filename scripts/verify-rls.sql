@@ -1,10 +1,10 @@
 -- =============================================================================
--- EduCore RLS Verification Smoke Check (Run as superuser or educore_owner)
+-- EduCare RLS Verification Smoke Check (Run as superuser or educare_owner)
 -- Confirms:
---   1. educore_app cannot bypass RLS and is not superuser.
+--   1. educare_app cannot bypass RLS and is not superuser.
 --   2. Every tenant-owned table has relrowsecurity=true AND relforcerowsecurity=true.
---   3. audit_logs denies UPDATE/DELETE privileges to educore_app.
---   4. Missing app.tenant_id returns 0 rows (fail closed) under educore_app.
+--   3. audit_logs denies UPDATE/DELETE privileges to educare_app.
+--   4. Missing app.tenant_id returns 0 rows (fail closed) under educare_app.
 -- =============================================================================
 
 DO $$
@@ -19,10 +19,10 @@ BEGIN
     SELECT rolsuper, rolbypassrls
       INTO v_super, v_bypass
       FROM pg_roles
-     WHERE rolname = 'educore_app';
+     WHERE rolname = 'educare_app';
 
     IF v_super IS TRUE OR v_bypass IS TRUE THEN
-        RAISE EXCEPTION 'SECURITY FAILURE: educore_app must have NOSUPERUSER and NOBYPASSRLS.';
+        RAISE EXCEPTION 'SECURITY FAILURE: educare_app must have NOSUPERUSER and NOBYPASSRLS.';
     END IF;
 
     -- Verify every table containing a tenant_id column enforces ENABLE + FORCE RLS
@@ -49,7 +49,7 @@ BEGIN
         END IF;
     END LOOP;
 
-    -- Verify append-only immutability grants for educore_app (SEC-AUD-001, SEC-FIN-001, FR-AI-001)
+    -- Verify append-only immutability grants for educare_app (SEC-AUD-001, SEC-FIN-001, FR-AI-001)
     FOREACH v_tbl IN ARRAY ARRAY[
         'audit_logs',
         'journal_entries',
@@ -62,17 +62,17 @@ BEGIN
     ]
     LOOP
         IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = v_tbl) THEN
-            IF has_table_privilege('educore_app', format('public.%I', v_tbl), 'UPDATE')
-               OR has_table_privilege('educore_app', format('public.%I', v_tbl), 'DELETE')
-               OR has_table_privilege('educore_app', format('public.%I', v_tbl), 'TRUNCATE') THEN
-                RAISE EXCEPTION 'IMMUTABILITY FAILURE: educore_app must NOT have UPDATE/DELETE/TRUNCATE on public.%.', v_tbl;
+            IF has_table_privilege('educare_app', format('public.%I', v_tbl), 'UPDATE')
+               OR has_table_privilege('educare_app', format('public.%I', v_tbl), 'DELETE')
+               OR has_table_privilege('educare_app', format('public.%I', v_tbl), 'TRUNCATE') THEN
+                RAISE EXCEPTION 'IMMUTABILITY FAILURE: educare_app must NOT have UPDATE/DELETE/TRUNCATE on public.%.', v_tbl;
             END IF;
         END IF;
     END LOOP;
 
     -- Verify fail-closed read on tenant_isolation_probes (if exists)
     IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'audit_logs') THEN
-        EXECUTE 'SET LOCAL ROLE educore_app';
+        EXECUTE 'SET LOCAL ROLE educare_app';
         PERFORM set_config('app.tenant_id', '', true);
         EXECUTE 'SELECT count(*) FROM public.audit_logs' INTO v_rls_count;
         EXECUTE 'RESET ROLE';
@@ -81,6 +81,6 @@ BEGIN
         END IF;
     END IF;
 
-    RAISE NOTICE 'EduCore RLS verification PASSED.';
+    RAISE NOTICE 'EduCare RLS verification PASSED.';
 END
 $$;

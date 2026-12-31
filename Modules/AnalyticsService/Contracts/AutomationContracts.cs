@@ -1,4 +1,4 @@
-namespace EduCore.Modules.Automation.Contracts;
+namespace EduCare.Modules.Automation.Contracts;
 
 public enum CustomFieldDataType
 {

@@ -1,4 +1,4 @@
-namespace EduCore.Modules.Identity.Models;
+namespace EduCare.Modules.Identity.Models;
 
 public sealed record CreatePlatformStaffRequest(
     string FullName,

@@ -1,9 +1,9 @@
-using EduCore.BuildingBlocks.Abstractions.Entitlements;
-using EduCore.BuildingBlocks.Security;
+using EduCare.BuildingBlocks.Abstractions.Entitlements;
+using EduCare.BuildingBlocks.Security;
 
-using EduCore.Modules.Analytics.Models;
+using EduCare.Modules.Analytics.Models;
 
-using EduCore.Modules.Analytics.Services;
+using EduCare.Modules.Analytics.Services;
 
 using Microsoft.AspNetCore.Http;
 
@@ -13,7 +13,7 @@ using Microsoft.AspNetCore.RateLimiting;
 
 
 
-namespace EduCore.Modules.Analytics.Controllers.V1;
+namespace EduCare.Modules.Analytics.Controllers.V1;
 
 
 

@@ -1,7 +1,7 @@
 using System.Text.Json.Serialization;
-using EduCore.Modules.Attendance.Contracts;
+using EduCare.Modules.Attendance.Contracts;
 
-namespace EduCore.Modules.Attendance.Domain;
+namespace EduCare.Modules.Attendance.Domain;
 
 public sealed class AttendancePolicy
 {
@@ -19,15 +19,23 @@ public sealed class AttendanceSession
     public Guid Id { get; init; } = Guid.CreateVersion7();
     public Guid TenantId { get; set; }
     public Guid BranchId { get; set; }
+    public Guid? AcademicSessionId { get; set; }
     public AttendanceSessionType SessionType { get; set; } = AttendanceSessionType.Daily;
     public DateOnly SessionDate { get; set; }
+    public string ScopeType { get; set; } = "section"; // section, batch, event
+    public Guid? ScopeId { get; set; }
     public Guid? SectionId { get; set; }
     public Guid? BatchId { get; set; }
+    public Guid? PeriodId { get; set; }
     public Guid? TimetableEntryId { get; set; }
     public string? EventName { get; set; }
     public Guid CreatedByUserId { get; set; }
+    public string Status { get; set; } = "draft"; // draft, submitted, locked
     public bool IsLocked { get; set; }
+    public DateTimeOffset? SubmittedAtUtc { get; set; }
     public DateTimeOffset CreatedAtUtc { get; set; }
+    public DateTimeOffset? UpdatedAtUtc { get; set; }
+    public string CreatedBy { get; set; } = string.Empty;
 
     public ICollection<StudentAttendance> Entries { get; init; } = [];
 }
@@ -41,11 +49,11 @@ public sealed class StudentAttendance
     public AttendanceStatus Status { get; set; } = AttendanceStatus.Present;
     public string? Remarks { get; set; }
     public Guid MarkedByUserId { get; set; }
-    public string Source { get; set; } = "manual"; // manual, qr, rfid, biometric
+    public string Source { get; set; } = "manual"; // manual, qr, rfid, biometric, correction
     public DateTimeOffset MarkedAtUtc { get; set; }
+    public DateTimeOffset? UpdatedAtUtc { get; set; }
 
     [JsonIgnore]
-
     public AttendanceSession? Session { get; set; }
 }
 
@@ -54,6 +62,7 @@ public sealed class AttendanceCorrection
     public Guid Id { get; init; } = Guid.CreateVersion7();
     public Guid TenantId { get; set; }
     public Guid StudentAttendanceId { get; set; }
+    public Guid? StudentId { get; set; }
     public Guid RequestedByUserId { get; set; }
     public AttendanceStatus BeforeStatus { get; set; }
     public AttendanceStatus AfterStatus { get; set; }
@@ -67,7 +76,6 @@ public sealed class AttendanceCorrection
     public DateTimeOffset? DecidedAtUtc { get; set; }
 
     [JsonIgnore]
-
     public StudentAttendance? StudentAttendance { get; set; }
 }
 
@@ -97,9 +105,12 @@ public sealed class AttendanceDevice
     public string DeviceType { get; set; } = "QR"; // QR, RFID, Biometric
     public string Label { get; set; } = string.Empty;
     public string EncryptedSharedSecret { get; set; } = string.Empty;
+    public Guid? ApiKeyId { get; set; }
+    public string? ApiKeyHash { get; set; }
     public bool IsActive { get; set; } = true;
     public DateTimeOffset? LastSyncAtUtc { get; set; }
     public DateTimeOffset CreatedAtUtc { get; set; }
+    public DateTimeOffset? UpdatedAtUtc { get; set; }
 }
 
 public sealed class AttendanceSyncLog
@@ -113,6 +124,7 @@ public sealed class AttendanceSyncLog
     public int RejectedCount { get; set; }
     public string Status { get; set; } = "Succeeded";
     public string? ErrorSummary { get; set; }
+    public string? ErrorSummaryJson { get; set; }
     public DateTimeOffset SyncedAtUtc { get; set; }
 }
 
