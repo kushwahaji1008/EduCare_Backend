@@ -94,7 +94,13 @@ public sealed class EntitlementResolverService(
                 }
             }
 
-            bool tenantUsable = tenant is not null
+            bool isTrialExpired = sub is not null
+                && sub.Status == SubscriptionStatus.Trialing
+                && sub.TrialEndsAtUtc.HasValue
+                && sub.TrialEndsAtUtc.Value <= now;
+
+            bool tenantUsable = !isTrialExpired
+                && tenant is not null
                 && tenant.Status is TenantStatus.PendingVerification or TenantStatus.Active or TenantStatus.GracePeriod;
 
             if (tenantUsable)
@@ -106,7 +112,7 @@ public sealed class EntitlementResolverService(
             }
             else if (tenant is not null)
             {
-                // Suspended/Closed/Offboarding tenants retain no write-gated add-on entitlements except core read limits if desired.
+                // Suspended/Closed/Offboarding/Trial-Expired tenants retain no write-gated add-on entitlements except core read access.
                 foreach (string k in EntitlementKeys.All)
                 {
                     if (k != EntitlementKeys.Core)
@@ -126,11 +132,24 @@ public sealed class EntitlementResolverService(
                 Features: features,
                 UsageCurrent: usageCurrent,
                 UsageLimits: usageLimits,
-                ResolvedAtUtc: now);
+                ResolvedAtUtc: now,
+                SubscriptionStatus: sub?.Status.ToString(),
+                TrialEndsAtUtc: sub?.TrialEndsAtUtc,
+                IsTrialExpired: isTrialExpired);
 
             if (cache is not null)
             {
-                await cache.SetAsync(key, resolved, CacheTtl, cancellationToken);
+                TimeSpan ttl = CacheTtl;
+                if (sub?.Status == SubscriptionStatus.Trialing && sub.TrialEndsAtUtc.HasValue && sub.TrialEndsAtUtc.Value > now)
+                {
+                    TimeSpan remaining = sub.TrialEndsAtUtc.Value - now;
+                    if (remaining < ttl)
+                    {
+                        ttl = remaining < TimeSpan.FromSeconds(5) ? TimeSpan.FromSeconds(5) : remaining;
+                    }
+                }
+
+                await cache.SetAsync(key, resolved, ttl, cancellationToken);
             }
 
             return resolved;

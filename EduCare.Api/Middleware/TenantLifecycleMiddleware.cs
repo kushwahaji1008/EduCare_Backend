@@ -24,7 +24,8 @@ public sealed class TenantLifecycleMiddleware(RequestDelegate next)
         "/api/v1/tenants/current/offboard",
         "/api/v1/tenant/offboarding",
         "/api/v1/tenants/current/subscription",
-        "/api/v1/tenant/subscription"
+        "/api/v1/tenant/subscription",
+        "/api/v1/subscriptions"
     ];
 
     public async Task InvokeAsync(HttpContext context)
@@ -61,6 +62,26 @@ public sealed class TenantLifecycleMiddleware(RequestDelegate next)
 
         var resolved = await resolver.ResolveAsync(session.ActiveTenantId.Value, context.RequestAborted);
         string status = resolved.TenantStatus ?? "Active";
+
+        if (resolved.IsTrialExpired)
+        {
+            var problem = new ProblemDetails
+            {
+                Status = StatusCodes.Status402PaymentRequired,
+                Title = "Free trial expired",
+                Detail = "Your 7-day free trial has ended. Choose a subscription plan to continue using EduCare.",
+                Instance = path
+            };
+            problem.Extensions["code"] = "TRIAL_EXPIRED";
+            problem.Extensions["errorCode"] = "TRIAL_EXPIRED";
+            problem.Extensions["trialEndsAtUtc"] = resolved.TrialEndsAtUtc;
+            problem.Extensions["correlationId"] = context.TraceIdentifier;
+
+            context.Response.StatusCode = StatusCodes.Status402PaymentRequired;
+            context.Response.ContentType = "application/problem+json";
+            await context.Response.WriteAsJsonAsync(problem, context.RequestAborted);
+            return;
+        }
 
         if (status is "Suspended" or "RestrictedReadOnly" or "Offboarding" or "Closed")
         {

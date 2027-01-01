@@ -19,7 +19,8 @@ COPY backend/EduCare.Api/ EduCare.Api/
 # Restore
 RUN dotnet restore EduCare.Api/EduCare.Api.csproj
 
-# Publish
+# Publish (copy repo .editorconfig so migration CA1861 rules match local builds without invalidating restore cache)
+COPY .editorconfig ./
 RUN dotnet publish EduCare.Api/EduCare.Api.csproj \
     -c Release \
     -o /app/publish \

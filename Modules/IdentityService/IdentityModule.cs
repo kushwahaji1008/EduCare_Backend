@@ -2,6 +2,7 @@ using EduCare.BuildingBlocks.Abstractions.Security;
 using EduCare.BuildingBlocks.Infrastructure.Persistence;
 using EduCare.Modules.Identity.Contracts;
 using EduCare.Modules.Identity.Persistence;
+using EduCare.Modules.Identity.Security;
 using EduCare.Modules.Identity.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -32,6 +33,11 @@ public static class IdentityModule
                 })
                 .UseSnakeCaseNamingConvention()
                 .AddInterceptors(sp.GetRequiredService<TenantRlsInterceptor>());
+        });
+
+        services.AddSingleton(new MfaFeatureOptions
+        {
+            Enabled = configuration.GetValue("Mfa:Enabled", defaultValue: true)
         });
 
         services.AddScoped<AuthorizationPolicyContext>();

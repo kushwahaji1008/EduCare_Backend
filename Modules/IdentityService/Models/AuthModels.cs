@@ -9,7 +9,7 @@ public sealed record RegisterTenantRequest(
     string PrimaryBranchName,
     string TimezoneId,
     string Currency,
-    string PlanCode,
+    string? PlanCode,
     string OwnerFullName,
     string OwnerEmail,
     string OwnerPassword,

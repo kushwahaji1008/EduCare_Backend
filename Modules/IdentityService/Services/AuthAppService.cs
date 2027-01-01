@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using EduCare.BuildingBlocks.Abstractions.Entitlements;
 using EduCare.BuildingBlocks.Abstractions.Ports;
 using EduCare.BuildingBlocks.Abstractions.Security;
 using EduCare.BuildingBlocks.Application.Messaging;
@@ -16,7 +17,9 @@ using EduCare.BuildingBlocks.Security;
 using EduCare.Modules.Identity.Domain;
 using EduCare.Modules.Identity.Models;
 using EduCare.Modules.Identity.Persistence;
+using EduCare.Modules.Identity.Security;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace EduCare.Modules.Identity.Services;
 
@@ -42,7 +45,7 @@ public sealed class AuthCookieMutations
     public void ClearMfaChallenge() => ShouldClearMfaChallenge = true;
 }
 
-public sealed partial class AuthAppService(ITokenGenerator tokenGenerator, IdentityDbContext identityDb, IPlatformTenantPort platformService, SessionAuthService sessionService, ScopedTenantContext tenantContext, IPasswordHasher passwordHasher, IEmailSender emailSender, SmtpOptions smtpOptions, IAuditEventRecorder audit, IClock clock, ScopedCurrentActor currentActor, ISecretProtector secretProtector, ITotpService totpService, IAuthorizationPolicyContext authz)
+public sealed partial class AuthAppService(ITokenGenerator tokenGenerator, IdentityDbContext identityDb, IPlatformTenantPort platformService, SessionAuthService sessionService, ScopedTenantContext tenantContext, IPasswordHasher passwordHasher, IEmailSender emailSender, SmtpOptions smtpOptions, IAuditEventRecorder audit, IClock clock, ScopedCurrentActor currentActor, ISecretProtector secretProtector, ITotpService totpService, IAuthorizationPolicyContext authz, MfaFeatureOptions mfaOptions, IServiceProvider serviceProvider)
 
 {
 
@@ -120,12 +123,13 @@ public sealed partial class AuthAppService(ITokenGenerator tokenGenerator, Ident
             ScopedCurrentActor currentActor,
             User user,
             bool hasMfaEnabled,
+            bool mfaFeatureEnabled,
             CancellationToken cancellationToken)
     {
         if (SessionAuthService.IsPlatformAccount(user))
         {
             string? pRole = SessionAuthService.ResolvePlatformRoleCode(user);
-            return (null, null, true, !hasMfaEnabled && RoleCodes.RequiresMfaForPlatformRole(pRole));
+            return (null, null, true, mfaFeatureEnabled && !hasMfaEnabled && RoleCodes.RequiresMfaForPlatformRole(pRole));
         }
 
         currentActor.SetActor(user.Id, "user", true);
@@ -164,7 +168,8 @@ public sealed partial class AuthAppService(ITokenGenerator tokenGenerator, Ident
                 .Select(ba => ba.BranchId)
                 .FirstOrDefaultAsync(cancellationToken);
 
-            bool mfaRequired = !hasMfaEnabled
+            bool mfaRequired = mfaFeatureEnabled
+                && !hasMfaEnabled
                 && (hasPrivileged || (policy is not null && policy.RequireMfaForAllUsers));
 
             return (selected.TenantId, firstBranch, false, mfaRequired);
@@ -412,6 +417,7 @@ public sealed partial class AuthAppService(ITokenGenerator tokenGenerator, Ident
             await identityDb.SaveChangesAsync(cancellationToken);
         }
 
+        string trialPlanCode = string.IsNullOrWhiteSpace(request.PlanCode) ? "SCHOOL" : request.PlanCode;
         RegisteredTenantPortResult provisioned;
         try
         {
@@ -423,9 +429,10 @@ public sealed partial class AuthAppService(ITokenGenerator tokenGenerator, Ident
                 request.PrimaryBranchName,
                 request.TimezoneId,
                 request.Currency,
-                request.PlanCode,
+                trialPlanCode,
                 user.Id,
-                cancellationToken);
+                trialDaysOverride: 7,
+                ct: cancellationToken);
         }
         catch (DomainException ex)
         {
@@ -493,7 +500,7 @@ public sealed partial class AuthAppService(ITokenGenerator tokenGenerator, Ident
         IReadOnlyList<string> missingSmtpKeys = [];
 
         bool hasMfa = await identityDb.UserMfaMethods.AnyAsync(m => m.UserId == user.Id && m.IsEnabled, cancellationToken);
-        bool mfaSetupRequired = !hasMfa; // TenantOwner is a privileged role requiring MFA (SEC-IAM-001)
+        bool mfaSetupRequired = mfaOptions.Enabled && !hasMfa; // TenantOwner is a privileged role requiring MFA when enabled (SEC-IAM-001)
 
         var (rawSid, rawRt, session) = await sessionService.IssueSessionAsync(
             user,
@@ -663,7 +670,7 @@ public sealed partial class AuthAppService(ITokenGenerator tokenGenerator, Ident
         user.UpdatedAtUtc = now;
         await identityDb.SaveChangesAsync(cancellationToken);
 
-        bool mfaEnabled = await identityDb.UserMfaMethods
+        bool mfaEnabled = mfaOptions.Enabled && await identityDb.UserMfaMethods
             .AnyAsync(m => m.UserId == user.Id && m.MethodType == "Totp" && m.IsEnabled, cancellationToken);
 
         if (mfaEnabled)
@@ -678,7 +685,7 @@ public sealed partial class AuthAppService(ITokenGenerator tokenGenerator, Ident
         }
 
         var (activeTenantId, activeBranchId, isPlatformMode, mfaSetupRequired) =
-            await ResolveDefaultContextAsync(identityDb, tenantContext, currentActor, user, hasMfaEnabled: false, cancellationToken);
+            await ResolveDefaultContextAsync(identityDb, tenantContext, currentActor, user, hasMfaEnabled: false, mfaOptions.Enabled, cancellationToken);
 
         if (activeTenantId.HasValue)
         {
@@ -768,7 +775,7 @@ public sealed partial class AuthAppService(ITokenGenerator tokenGenerator, Ident
         user.UpdatedAtUtc = now;
         await identityDb.SaveChangesAsync(cancellationToken);
 
-        bool mfaEnabled = await identityDb.UserMfaMethods
+        bool mfaEnabled = mfaOptions.Enabled && await identityDb.UserMfaMethods
             .AnyAsync(m => m.UserId == user.Id && m.MethodType == "Totp" && m.IsEnabled, cancellationToken);
 
         if (mfaEnabled)
@@ -783,7 +790,7 @@ public sealed partial class AuthAppService(ITokenGenerator tokenGenerator, Ident
         }
 
         string? platformRoleCode = SessionAuthService.ResolvePlatformRoleCode(user);
-        bool mfaSetupRequired = RoleCodes.RequiresMfaForPlatformRole(platformRoleCode);
+        bool mfaSetupRequired = mfaOptions.Enabled && RoleCodes.RequiresMfaForPlatformRole(platformRoleCode);
 
         var (rawSid, rawRt, session) = await sessionService.IssueSessionAsync(
             user, activeTenantId: null, activeBranchId: null, isPlatformMode: true,
@@ -812,7 +819,15 @@ public sealed partial class AuthAppService(ITokenGenerator tokenGenerator, Ident
 
     public async Task<ServiceOutcome> VerifyMfaLoginAsync(MfaVerifyLoginRequest request, AuthClientContext client, AuthCookieMutations cookies, CancellationToken cancellationToken)
 
-    {        string? protectedChallenge;
+    {
+        if (!mfaOptions.Enabled)
+        {
+            cookies.ClearMfaChallenge();
+            return ServiceOutcome.Fail(403, "MFA_PAUSED", "MFA temporarily paused",
+                "Two-factor authentication is temporarily paused. Sign in with your email and password.");
+        }
+
+        string? protectedChallenge;
 
 
         if (!((protectedChallenge = client.MfaChallengeCookie) is not null)
@@ -859,7 +874,7 @@ public sealed partial class AuthAppService(ITokenGenerator tokenGenerator, Ident
         }
 
         var (activeTenantId, activeBranchId, isPlatformMode, _) =
-            await ResolveDefaultContextAsync(identityDb, tenantContext, currentActor, user, hasMfaEnabled: true, cancellationToken);
+            await ResolveDefaultContextAsync(identityDb, tenantContext, currentActor, user, hasMfaEnabled: true, mfaOptions.Enabled, cancellationToken);
 
         var (rawSid, rawRt, session) = await sessionService.IssueSessionAsync(
             user, activeTenantId, activeBranchId, isPlatformMode,
@@ -1019,7 +1034,8 @@ public sealed partial class AuthAppService(ITokenGenerator tokenGenerator, Ident
 
         bool hasPrivileged = membership.Roles.Any(r => r.Role?.IsPrivileged == true);
         bool hasMfa = await identityDb.UserMfaMethods.AnyAsync(m => m.UserId == session.UserId && m.IsEnabled, cancellationToken);
-        bool mfaSetupRequired = !hasMfa
+        bool mfaSetupRequired = mfaOptions.Enabled
+            && !hasMfa
             && (hasPrivileged || (policy is not null && policy.RequireMfaForAllUsers));
 
         Guid? previousTenantId = dbSession.ActiveTenantId;
@@ -1063,7 +1079,7 @@ public sealed partial class AuthAppService(ITokenGenerator tokenGenerator, Ident
             return ServiceOutcome.Fail( 401, "STEP_UP_FAILED", "Verification failed", "Invalid password.");
         }
 
-        bool hasMfa = await identityDb.UserMfaMethods.AnyAsync(m => m.UserId == user.Id && m.IsEnabled, cancellationToken);
+        bool hasMfa = mfaOptions.Enabled && await identityDb.UserMfaMethods.AnyAsync(m => m.UserId == user.Id && m.IsEnabled, cancellationToken);
         if (hasMfa)
         {
             bool ok = await VerifyTotpOrRecoveryCodeAsync(identityDb, user.Id, request.TotpCode ?? string.Empty,
@@ -1293,6 +1309,27 @@ public sealed partial class AuthAppService(ITokenGenerator tokenGenerator, Ident
             })
             .ToList();
 
+        string? subscriptionStatus = null;
+        DateTimeOffset? trialEndsAtUtc = null;
+        int? trialDaysRemaining = null;
+        bool isTrialExpired = false;
+        if (session.ActiveTenantId.HasValue)
+        {
+            var entitlementResolver = serviceProvider.GetService<IEntitlementResolver>();
+            if (entitlementResolver is not null)
+            {
+                var resolved = await entitlementResolver.ResolveAsync(session.ActiveTenantId.Value, cancellationToken);
+                subscriptionStatus = resolved.SubscriptionStatus;
+                trialEndsAtUtc = resolved.TrialEndsAtUtc;
+                isTrialExpired = resolved.IsTrialExpired;
+                if (string.Equals(subscriptionStatus, "Trialing", StringComparison.OrdinalIgnoreCase) && trialEndsAtUtc.HasValue)
+                {
+                    double remDays = (trialEndsAtUtc.Value - clock.UtcNow).TotalDays;
+                    trialDaysRemaining = remDays <= 0 ? 0 : (int)Math.Ceiling(remDays);
+                }
+            }
+        }
+
         return ServiceOutcome.Ok(new
         {
             sessionId = session.SessionId,
@@ -1308,8 +1345,13 @@ public sealed partial class AuthAppService(ITokenGenerator tokenGenerator, Ident
             activeTenantId = session.ActiveTenantId,
             activeBranchId = session.ActiveBranchId,
             mfaEnabled,
+            mfaPaused = !mfaOptions.Enabled,
             mfaVerified = session.MfaVerified,
-            mfaSetupRequired = session.MfaSetupRequired,
+            mfaSetupRequired = mfaOptions.Enabled && session.MfaSetupRequired,
+            subscriptionStatus,
+            trialEndsAtUtc,
+            trialDaysRemaining,
+            isTrialExpired,
             lastStepUpAtUtc = session.LastStepUpAtUtc,
             roles = session.Roles,
             permissions = session.Permissions,
@@ -1383,6 +1425,12 @@ public sealed partial class AuthAppService(ITokenGenerator tokenGenerator, Ident
 
         if (authErr is not null || session is null) { return authErr!; }
 
+        if (!mfaOptions.Enabled)
+        {
+            return ServiceOutcome.Fail(403, "MFA_PAUSED", "MFA temporarily paused",
+                "Two-factor authentication enrollment is temporarily paused by platform configuration.");
+        }
+
         var existing = await identityDb.UserMfaMethods
             .FirstOrDefaultAsync(m => m.UserId == session.UserId && m.MethodType == "Totp", cancellationToken);
         if (existing is not null && existing.IsEnabled)
@@ -1429,6 +1477,12 @@ public sealed partial class AuthAppService(ITokenGenerator tokenGenerator, Ident
         var (session, authErr) = CheckAuthenticated(authz, allowDuringMfaSetup: true);
 
         if (authErr is not null || session is null) { return authErr!; }
+
+        if (!mfaOptions.Enabled)
+        {
+            return ServiceOutcome.Fail(403, "MFA_PAUSED", "MFA temporarily paused",
+                "Two-factor authentication enrollment is temporarily paused by platform configuration.");
+        }
 
         var method = await identityDb.UserMfaMethods
             .FirstOrDefaultAsync(m => m.UserId == session.UserId && m.MethodType == "Totp", cancellationToken);
@@ -1493,6 +1547,12 @@ public sealed partial class AuthAppService(ITokenGenerator tokenGenerator, Ident
         var (session, authErr) = CheckAuthenticated(authz, allowDuringMfaSetup: false);
 
         if (authErr is not null || session is null) { return authErr!; }
+
+        if (!mfaOptions.Enabled)
+        {
+            return ServiceOutcome.Fail(403, "MFA_PAUSED", "MFA temporarily paused",
+                "Two-factor authentication changes are temporarily paused by platform configuration.");
+        }
 
         // SEC-IAM-001: disabling MFA requires recent step-up + password + TOTP verification
         if (!authz.HasRecentStepUp(TimeSpan.FromMinutes(10)))

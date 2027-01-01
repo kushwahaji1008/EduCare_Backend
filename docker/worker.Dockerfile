@@ -18,7 +18,8 @@ COPY backend/Workers/EduCare.Worker/ Workers/EduCare.Worker/
 # Restore
 RUN dotnet restore Workers/EduCare.Worker/EduCare.Worker.csproj
 
-# Publish
+# Publish (copy repo .editorconfig so migration CA1861 rules match local builds without invalidating restore cache)
+COPY .editorconfig ./
 RUN dotnet publish Workers/EduCare.Worker/EduCare.Worker.csproj \
     -c Release \
     -o /app/publish \

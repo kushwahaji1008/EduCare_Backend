@@ -6,6 +6,7 @@ using EduCare.BuildingBlocks.Infrastructure.Context;
 using EduCare.Modules.Identity.Contracts;
 using EduCare.Modules.Identity.Domain;
 using EduCare.Modules.Identity.Persistence;
+using EduCare.Modules.Identity.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -59,7 +60,8 @@ public sealed class SessionAuthService(
     ScopedCurrentActor currentActor,
     ITokenGenerator tokenGenerator,
     IClock clock,
-    IServiceProvider serviceProvider) : ISessionAuthenticator
+    IServiceProvider serviceProvider,
+    MfaFeatureOptions mfaOptions) : ISessionAuthenticator
 {
     private static readonly TimeSpan PermissionCacheTtl = TimeSpan.FromMinutes(15);
 
@@ -192,7 +194,7 @@ public sealed class SessionAuthService(
                 foreach (string p in cachedPerms.Permissions) { permissions.Add(p); }
                 allBranchesAllowed = cachedPerms.AllBranchesAllowed;
                 foreach (Guid bid in cachedPerms.AllowedBranchIds) { allowedBranchIds.Add(bid); }
-                mfaSetupRequired = cachedPerms.MfaSetupRequired;
+                mfaSetupRequired = mfaOptions.Enabled && cachedPerms.MfaSetupRequired;
                 session.MfaSetupRequired = mfaSetupRequired;
             }
             else
@@ -267,7 +269,7 @@ public sealed class SessionAuthService(
                 bool hasMfa = await db.UserMfaMethods.AsNoTracking()
                     .AnyAsync(m => m.UserId == session.UserId && m.MethodType == "Totp" && m.IsEnabled, cancellationToken);
                 bool policyRequiresAll = policy?.RequireMfaForAllUsers ?? false;
-                mfaSetupRequired = !hasMfa && (hasPrivilegedRole || policyRequiresAll);
+                mfaSetupRequired = mfaOptions.Enabled && !hasMfa && (hasPrivilegedRole || policyRequiresAll);
                 session.MfaSetupRequired = mfaSetupRequired;
 
                 foreach (var ba in membership.BranchAccesses)
@@ -327,7 +329,7 @@ public sealed class SessionAuthService(
 
                     bool hasMfa = await db.UserMfaMethods.AsNoTracking()
                         .AnyAsync(m => m.UserId == session.UserId && m.MethodType == "Totp" && m.IsEnabled, cancellationToken);
-                    mfaSetupRequired = !hasMfa && platformRole.IsPrivileged;
+                    mfaSetupRequired = mfaOptions.Enabled && !hasMfa && platformRole.IsPrivileged;
                     if (session.MfaSetupRequired != mfaSetupRequired)
                     {
                         session.MfaSetupRequired = mfaSetupRequired;

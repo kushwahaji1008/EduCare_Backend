@@ -49,14 +49,14 @@ public static class PlatformCatalogSeeder
         // 2. Seed baseline SaaS plans mapped strictly to the 18 service.* keys
         var planSpecs = new (string Code, string Name, string Description, decimal Monthly, decimal Annual, int TrialDays, int MaxBranches, int MaxStudents, int MaxEmployees, int MaxStorageMb, (string Key, long? Limit)[] Features)[]
         {
-            ("STARTER", "Starter Coaching", "Core platform, attendance, basic fees, and communications for small centres.", 1499.00m, 14990.00m, 14, 1, 250, 15, 2048,
+            ("STARTER", "Starter Coaching", "Core platform, attendance, basic fees, and communications for small centres.", 1499.00m, 14990.00m, 7, 1, 250, 15, 2048,
             [
                 (EntitlementKeys.Core, 250),
                 (EntitlementKeys.AttendanceCore, null),
                 (EntitlementKeys.FinanceFees, null),
                 (EntitlementKeys.CommsPortals, 1000)
             ]),
-            ("PROFESSIONAL", "Professional Coaching", "CRM, coaching batches, timetable, exams, LMS, fees, and analytics for growing institutes.", 3999.00m, 39990.00m, 14, 3, 1500, 75, 10240,
+            ("PROFESSIONAL", "Professional Coaching", "CRM, coaching batches, timetable, exams, LMS, fees, and analytics for growing institutes.", 3999.00m, 39990.00m, 7, 3, 1500, 75, 10240,
             [
                 (EntitlementKeys.Core, 1500),
                 (EntitlementKeys.Admissions, null),
@@ -71,7 +71,7 @@ public static class PlatformCatalogSeeder
                 (EntitlementKeys.CommsPortals, 10000),
                 (EntitlementKeys.AnalyticsIntelligence, 50000)
             ]),
-            ("SCHOOL", "School Campus", "Complete school & campus ERP including academics, HR/payroll, accounting, exams, portals, and campus operations.", 4999.00m, 49990.00m, 14, 2, 2000, 120, 20480,
+            ("SCHOOL", "School Campus", "Complete school & campus ERP including academics, HR/payroll, accounting, exams, portals, and campus operations.", 4999.00m, 49990.00m, 7, 2, 2000, 120, 20480,
             [
                 (EntitlementKeys.Core, 2000),
                 (EntitlementKeys.Admissions, null),
@@ -92,7 +92,7 @@ public static class PlatformCatalogSeeder
                 (EntitlementKeys.CommsPortals, 25000),
                 (EntitlementKeys.AnalyticsIntelligence, 100000)
             ]),
-            ("ENTERPRISE", "Group / Enterprise", "Multi-campus groups with all 18 modules, high quotas, custom integrations, and priority SLAs.", 12999.00m, 129990.00m, 30, 50, 50000, 2000, 204800,
+            ("ENTERPRISE", "Group / Enterprise", "Multi-campus groups with all 18 modules, high quotas, custom integrations, and priority SLAs.", 12999.00m, 129990.00m, 7, 50, 50000, 2000, 204800,
             [
                 (EntitlementKeys.Core, 50000),
                 (EntitlementKeys.Admissions, null),

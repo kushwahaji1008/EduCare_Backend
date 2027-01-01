@@ -83,6 +83,7 @@ services:
       ConnectionStrings__Default: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-educare};Username=educare_app;Password=${EDUCARE_DB_APP_PASSWORD:?Set EDUCARE_DB_APP_PASSWORD in .env};Include Error Detail=false"
       ConnectionStrings__ClusterAdmin: "Host=postgres;Port=5432;Database=postgres;Username=${POSTGRES_SUPERUSER:-postgres};Password=${POSTGRES_SUPERUSER_PASSWORD:?Set POSTGRES_SUPERUSER_PASSWORD in .env};Pooling=false;Timeout=30"
       Outbox__Enabled: "false"
+      Mfa__Enabled: "${Mfa__Enabled:-false}"
       Spa__ServeFromWwwroot: "false"
       DataProtection__PersistInPostgres: "true"
       Redis__Enabled: "true"
@@ -122,6 +123,7 @@ services:
       Redis__Enabled: "true"
       Redis__ConnectionString: "redis:6379,password=${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env},abortConnect=false"
       Outbox__Enabled: "true"
+      Mfa__Enabled: "${Mfa__Enabled:-false}"
       Observability__OtlpEndpoint: ${Observability__OtlpEndpoint:-}
     read_only: true
     tmpfs: [/tmp]

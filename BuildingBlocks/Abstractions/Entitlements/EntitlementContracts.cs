@@ -96,7 +96,10 @@ public sealed record ResolvedTenantEntitlements(
     IReadOnlyDictionary<string, ResolvedFeatureEntitlement> Features,
     IReadOnlyDictionary<string, long> UsageCurrent,
     IReadOnlyDictionary<string, long> UsageLimits,
-    DateTimeOffset ResolvedAtUtc);
+    DateTimeOffset ResolvedAtUtc,
+    string? SubscriptionStatus = null,
+    DateTimeOffset? TrialEndsAtUtc = null,
+    bool IsTrialExpired = false);
 
 public interface IEntitlementResolver
 {

@@ -64,7 +64,8 @@ public sealed record RegisteredTenantResult(
     Guid PrimaryBranchId,
     string PrimaryBranchName,
     string DefaultTimezone,
-    string PlanCode);
+    string PlanCode,
+    DateTimeOffset? TrialEndsAtUtc = null);
 
 public sealed record InvitationAcceptanceInfo(
     Guid InvitationId,
@@ -85,6 +86,8 @@ public interface ITenantProvisioningService
         string currency,
         string planCode,
         Guid ownerUserId,
+        int? trialDaysOverride = null,
+        bool activateImmediately = false,
         CancellationToken cancellationToken = default);
 
     Task<TenantSummaryDto?> GetTenantSummaryAsync(Guid tenantId, CancellationToken cancellationToken = default);

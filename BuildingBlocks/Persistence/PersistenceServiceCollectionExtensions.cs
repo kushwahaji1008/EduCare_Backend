@@ -70,6 +70,10 @@ public static class PersistenceServiceCollectionExtensions
                 ConnectionMultiplexer.Connect(redisOptions.ConnectionString!));
             services.AddSingleton<IDistributedCacheService, RedisCacheService>();
         }
+        else
+        {
+            services.AddSingleton<IDistributedCacheService, DisabledDistributedCacheService>();
+        }
 
         return services;
     }

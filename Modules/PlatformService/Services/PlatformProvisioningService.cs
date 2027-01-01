@@ -25,6 +25,8 @@ public sealed class PlatformProvisioningService(
         string currency,
         string planCode,
         Guid ownerUserId,
+        int? trialDaysOverride = null,
+        bool activateImmediately = false,
         CancellationToken cancellationToken = default)
     {
         string normalizedSlug = slug.Trim().ToLowerInvariant();
@@ -58,7 +60,7 @@ public sealed class PlatformProvisioningService(
                 Name = institutionName.Trim(),
                 InstitutionType = institutionType,
                 ContactEmail = contactEmail.Trim().ToLowerInvariant(),
-                Status = TenantStatus.PendingVerification,
+                Status = activateImmediately ? TenantStatus.Active : TenantStatus.PendingVerification,
                 DefaultTimezone = string.IsNullOrWhiteSpace(timezoneId) ? "Asia/Kolkata" : timezoneId.Trim(),
                 DefaultCurrency = string.IsNullOrWhiteSpace(currency) ? "INR" : currency.Trim().ToUpperInvariant(),
                 Locale = "en-IN",
@@ -99,15 +101,19 @@ public sealed class PlatformProvisioningService(
             };
             db.Branches.Add(primaryBranch);
 
+            int effectiveTrialDays = trialDaysOverride.HasValue
+                ? Math.Clamp(trialDaysOverride.Value, 1, 90)
+                : plan.TrialDays;
+
             var subscription = new TenantSubscription
             {
                 TenantId = tenant.Id,
                 PlanId = plan.Id,
                 Status = SubscriptionStatus.Trialing,
                 StartedAtUtc = now,
-                TrialEndsAtUtc = now.AddDays(plan.TrialDays),
+                TrialEndsAtUtc = now.AddDays(effectiveTrialDays),
                 CurrentPeriodStartUtc = now,
-                CurrentPeriodEndUtc = now.AddDays(plan.TrialDays),
+                CurrentPeriodEndUtc = now.AddDays(effectiveTrialDays),
                 AutoRenew = true,
                 UpdatedAtUtc = now
             };
@@ -161,7 +167,8 @@ public sealed class PlatformProvisioningService(
                 primaryBranch.Id,
                 primaryBranch.Name,
                 tenant.DefaultTimezone,
-                plan.Code);
+                plan.Code,
+                subscription.TrialEndsAtUtc);
         }
         finally
         {

@@ -10,6 +10,7 @@ using EduCare.BuildingBlocks.Security;
 using EduCare.Modules.Identity.Domain;
 using EduCare.Modules.Identity.Models;
 using EduCare.Modules.Identity.Persistence;
+using EduCare.Modules.Identity.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 
@@ -29,7 +30,8 @@ public sealed class PlatformStaffAppService(
     SmtpOptions smtpOptions,
     IConfiguration configuration,
     IAuditEventRecorder audit,
-    IClock clock)
+    IClock clock,
+    MfaFeatureOptions mfaOptions)
 {
     private (AuthenticatedSessionSnapshot? Session, ServiceOutcome? Error) Authorize(string permissionCode)
     {
@@ -193,11 +195,15 @@ public sealed class PlatformStaffAppService(
         db.Users.Add(user);
         await db.SaveChangesAsync(cancellationToken);
 
+        string firstLoginNotice = mfaOptions.Enabled
+            ? "You must change your password and enroll TOTP MFA on first sign-in."
+            : "You must change your password on first sign-in.";
+
         await emailSender.SendAsync(new EmailMessage(
             user.Email,
             "Your EduCare SaaS Platform Admin Account",
-            $"<p>Hello {WebUtility.HtmlEncode(user.FullName)},</p><p>A SaaS Platform staff account has been created for you with role <strong>{WebUtility.HtmlEncode(canonicalRole)}</strong>.</p><p><strong>Portal URL:</strong> <a href=\"{WebUtility.HtmlEncode(adminPortalUrl)}\">{WebUtility.HtmlEncode(adminPortalUrl)}</a><br/><strong>Username:</strong> <code>{WebUtility.HtmlEncode(user.Email)}</code><br/><strong>Temporary Password:</strong> <code>{WebUtility.HtmlEncode(temporaryPassword)}</code></p><p>You must change your password and enroll TOTP MFA on first sign-in.</p>",
-            $"Hello {user.FullName},\nYour SaaS Platform staff account ({canonicalRole}) is ready.\nPortal URL: {adminPortalUrl}\nUsername: {user.Email}\nTemporary Password: {temporaryPassword}\nYou must change your password and enroll TOTP MFA on first sign-in.",
+            $"<p>Hello {WebUtility.HtmlEncode(user.FullName)},</p><p>A SaaS Platform staff account has been created for you with role <strong>{WebUtility.HtmlEncode(canonicalRole)}</strong>.</p><p><strong>Portal URL:</strong> <a href=\"{WebUtility.HtmlEncode(adminPortalUrl)}\">{WebUtility.HtmlEncode(adminPortalUrl)}</a><br/><strong>Username:</strong> <code>{WebUtility.HtmlEncode(user.Email)}</code><br/><strong>Temporary Password:</strong> <code>{WebUtility.HtmlEncode(temporaryPassword)}</code></p><p>{firstLoginNotice}</p>",
+            $"Hello {user.FullName},\nYour SaaS Platform staff account ({canonicalRole}) is ready.\nPortal URL: {adminPortalUrl}\nUsername: {user.Email}\nTemporary Password: {temporaryPassword}\n{firstLoginNotice}",
             null,
             correlationId), cancellationToken);
 

@@ -10,6 +10,7 @@ using EduCare.BuildingBlocks.Security;
 using EduCare.Modules.Identity.Domain;
 using EduCare.Modules.Identity.Models;
 using EduCare.Modules.Identity.Persistence;
+using EduCare.Modules.Identity.Security;
 using EduCare.Modules.System.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -29,7 +30,8 @@ public sealed class IamAppService(
     IConfiguration configuration,
     IAuditEventRecorder audit,
     IClock clock,
-    IServiceProvider serviceProvider)
+    IServiceProvider serviceProvider,
+    MfaFeatureOptions mfaOptions)
 {
     private static (AuthenticatedSessionSnapshot? Session, ServiceOutcome? Error) CheckAuthenticated(IAuthorizationPolicyContext ctx, bool allowDuringMfaSetup = false)
     {
@@ -400,7 +402,7 @@ public sealed class IamAppService(
         // Enforce immediate MFA requirement on active sessions if promoted to a privileged role without MFA (SEC-IAM-001)
         bool nowPrivileged = allowedRoles.Any(r => r.IsPrivileged);
         bool mfaEnforcedNow = false;
-        if (nowPrivileged)
+        if (nowPrivileged && mfaOptions.Enabled)
         {
             bool hasMfa = await db.UserMfaMethods.AnyAsync(m => m.UserId == membership.UserId && m.MethodType == "Totp" && m.IsEnabled, cancellationToken);
             if (!hasMfa)

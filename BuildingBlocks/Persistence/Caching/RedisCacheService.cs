@@ -68,3 +68,39 @@ public sealed class RedisCacheService(IConnectionMultiplexer connectionMultiplex
         return latency >= TimeSpan.Zero;
     }
 }
+
+/// <summary>
+/// Registered when Redis:Enabled is false (e.g. single-host dotnet run or MonsterASP.NET).
+/// Performs no caching so callers always read live PostgreSQL data and honestly reports
+/// PingAsync = false.
+/// </summary>
+public sealed class DisabledDistributedCacheService : IDistributedCacheService
+{
+    public Task<T?> GetAsync<T>(string key, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult<T?>(default);
+    }
+
+    public Task SetAsync<T>(
+        string key,
+        T value,
+        TimeSpan absoluteExpiration,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.CompletedTask;
+    }
+
+    public Task RemoveAsync(string key, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.CompletedTask;
+    }
+
+    public Task<bool> PingAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(false);
+    }
+}

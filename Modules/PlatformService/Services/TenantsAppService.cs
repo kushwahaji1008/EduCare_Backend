@@ -617,6 +617,10 @@ public sealed class TenantsAppService(
                 currency = sub.Plan?.Currency,
                 sub.StartedAtUtc,
                 sub.TrialEndsAtUtc,
+                isTrialExpired = sub.Status == SubscriptionStatus.Trialing && sub.TrialEndsAtUtc.HasValue && sub.TrialEndsAtUtc.Value <= clock.UtcNow,
+                trialDaysRemaining = sub.Status == SubscriptionStatus.Trialing && sub.TrialEndsAtUtc.HasValue
+                    ? Math.Max(0, (int)Math.Ceiling((sub.TrialEndsAtUtc.Value - clock.UtcNow).TotalDays))
+                    : (int?)null,
                 sub.CurrentPeriodStartUtc,
                 sub.CurrentPeriodEndUtc,
                 sub.GracePeriodEndsAtUtc,
@@ -870,7 +874,8 @@ public sealed class TenantsAppService(
         string currentInterval = (sub.CurrentPeriodEndUtc - sub.CurrentPeriodStartUtc).TotalDays >= 300
             ? "yearly"
             : (sub.Plan?.BillingInterval ?? "monthly");
-        if (sub.PlanId == targetPlan.Id && string.Equals(currentInterval, billingInterval, StringComparison.OrdinalIgnoreCase))
+        bool isTrialing = sub.Status == SubscriptionStatus.Trialing;
+        if (!isTrialing && sub.PlanId == targetPlan.Id && string.Equals(currentInterval, billingInterval, StringComparison.OrdinalIgnoreCase))
         {
             return ServiceOutcome.Fail(409, "SAME_PLAN", "Already on this plan", $"Your institution is already subscribed to '{targetPlan.Code}'.");
         }
@@ -906,9 +911,9 @@ public sealed class TenantsAppService(
             }
         }
 
-        bool stayInTrial = sub.Status == SubscriptionStatus.Trialing && sub.TrialEndsAtUtc.HasValue && sub.TrialEndsAtUtc.Value > now;
         sub.PlanId = targetPlan.Id;
-        sub.Status = stayInTrial ? SubscriptionStatus.Trialing : SubscriptionStatus.Active;
+        sub.Status = SubscriptionStatus.Active;
+        sub.TrialEndsAtUtc = isTrialing ? sub.TrialEndsAtUtc : null;
         sub.CurrentPeriodStartUtc = now;
         sub.CurrentPeriodEndUtc = billingInterval == "yearly" ? now.AddYears(1) : now.AddMonths(1);
         sub.GracePeriodEndsAtUtc = null;
@@ -941,7 +946,7 @@ public sealed class TenantsAppService(
             ? (targetPlan.AnnualPrice > 0m ? targetPlan.AnnualPrice : targetPlan.PriceAmount * 10m)
             : (targetPlan.MonthlyPrice > 0m ? targetPlan.MonthlyPrice : targetPlan.PriceAmount);
 
-        if (!stayInTrial && basePrice > 0m)
+        if (basePrice > 0m)
         {
             var conn = db.Database.GetDbConnection();
             if (conn.State != global::System.Data.ConnectionState.Open) { await conn.OpenAsync(cancellationToken); }

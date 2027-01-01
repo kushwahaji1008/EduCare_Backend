@@ -33,7 +33,8 @@ public sealed record RegisteredTenantPortResult(
     Guid PrimaryBranchId,
     string PrimaryBranchName,
     string DefaultTimezone,
-    string PlanCode);
+    string PlanCode,
+    DateTimeOffset? TrialEndsAtUtc = null);
 
 public sealed record InvitationAcceptancePortInfo(
     Guid InvitationId,
@@ -84,6 +85,8 @@ public interface IPlatformTenantPort
         string currency,
         string planCode,
         Guid ownerUserId,
+        int? trialDaysOverride = null,
+        bool activateImmediately = false,
         CancellationToken ct = default);
 
     Task<TenantSummaryPortDto?> ResolveTenantBySlugAsync(string slug, CancellationToken ct = default);

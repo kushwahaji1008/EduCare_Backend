@@ -27,12 +27,12 @@ public sealed class PlatformTenantPortAdapter(ITenantProvisioningService platfor
     public async Task<RegisteredTenantPortResult> ProvisionTenantAsync(
         string institutionName, string slug, int institutionType, string contactEmail,
         string primaryBranchName, string timezoneId, string currency, string planCode,
-        Guid ownerUserId, CancellationToken ct = default)
+        Guid ownerUserId, int? trialDaysOverride = null, bool activateImmediately = false, CancellationToken ct = default)
     {
         var r = await platformService.ProvisionTenantAsync(
             institutionName, slug, (InstitutionType)institutionType, contactEmail,
-            primaryBranchName, timezoneId, currency, planCode, ownerUserId, ct);
-        return new RegisteredTenantPortResult(r.TenantId, r.Slug, r.Name, r.PrimaryBranchId, r.PrimaryBranchName, r.DefaultTimezone, r.PlanCode);
+            primaryBranchName, timezoneId, currency, planCode, ownerUserId, trialDaysOverride, activateImmediately, ct);
+        return new RegisteredTenantPortResult(r.TenantId, r.Slug, r.Name, r.PrimaryBranchId, r.PrimaryBranchName, r.DefaultTimezone, r.PlanCode, r.TrialEndsAtUtc);
     }
 
     public async Task<TenantSummaryPortDto?> ResolveTenantBySlugAsync(string slug, CancellationToken ct = default)
